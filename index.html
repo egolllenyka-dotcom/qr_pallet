@@ -1185,9 +1185,13 @@
   }
 
   function normalizeDeliveryKind(raw) {
-    const s = String(raw || '').toUpperCase().replace(/\s+/g, '');
-    if (s.includes('КОРТЕС') || s.includes('CORTES')) return '926-КОРТЕС';
-    if (s.includes('КОР') || s.includes('926')) return '926-КОР';
+    const s = String(raw || '').toUpperCase().replace(/Ё/g, 'Е');
+    if (/(?:^|[^A-ZА-Я0-9])926[\s\-_]*КОРТЕС(?:$|[^A-ZА-Я0-9])/.test(s) || /(?:^|[^A-ZА-Я0-9])КОРТЕС(?:$|[^A-ZА-Я0-9])/.test(s)) {
+      return '926-КОРТЕС';
+    }
+    if (/(?:^|[^A-ZА-Я0-9])926[\s\-_]*КОР(?:$|[^A-ZА-Я0-9])/.test(s) || /(?:^|[^A-ZА-Я0-9])КОР(?:$|[^A-ZА-Я0-9])/.test(s)) {
+      return '926-КОР';
+    }
     return '';
   }
 
