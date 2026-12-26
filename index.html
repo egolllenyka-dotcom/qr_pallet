@@ -41,6 +41,7 @@
     label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
     input, select, button, textarea {
       width: 100%;
+      max-width: 100%;
       padding: 11px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -48,6 +49,10 @@
       color: var(--text);
       font-size: 15px;
       font-family: inherit;
+    }
+    input[type="file"] {
+      padding: 8px;
+      font-size: 13px;
     }
     button {
       background: var(--accent);
@@ -59,8 +64,44 @@
     button.ok { background: var(--ok); color: #052e16; }
     button.sec { background: #334155; color: var(--text); }
     button.err { background: var(--err); color: #fff; }
-    .row { display: flex; gap: 8px; }
-    .row > * { flex: 1; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .row > * { flex: 1 1 140px; min-width: 0; }
+    .row-nowrap { display: flex; gap: 8px; align-items: stretch; }
+    .row-nowrap > * { flex: 1; min-width: 0; }
+    .add-btn-fixed { flex: 0 0 auto !important; width: auto !important; min-width: 112px; white-space: nowrap; margin-top: 0; }
+    .tabs button {
+      margin: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 2px;
+      font-size: 10px;
+      line-height: 1.15;
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ocr-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ocr-head .badge { flex: 0 0 auto; white-space: nowrap; }
+    .qty-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
     .gates {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -175,15 +216,7 @@
       vertical-align: middle;
       margin-bottom: 2px;
     }
-    .tabs button {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      padding: 8px 2px;
-      font-size: 11px;
-    }
+
     .filter-chips {
       display: flex;
       flex-wrap: wrap;
@@ -402,38 +435,46 @@
         <input id="planSearch" placeholder="Например: TO051495033 или 16.12.2026" oninput="filterPlanSelect()" />
         <select id="planSelect" onchange="applyPlanSelection()"></select>
 
-        <div class="row">
-          <div>
+        <div class="row" style="margin-top:6px;">
+          <div style="flex:0 0 105px;">
             <label>Тип</label>
             <select id="wizType">
-              <option value="PO">PO</option>
               <option value="TO">TO</option>
+              <option value="PO">PO</option>
             </select>
           </div>
-          <div>
-            <label>Добавить PO / TO (можно несколько)</label>
-            <div class="row" style="margin-top:0;">
+          <div style="flex:1 1 200px;">
+            <label>Номер PO / TO (можно несколько)</label>
+            <div class="row-nowrap">
               <input id="wizNumber" placeholder="TO051495033" oninput="autoDetectType()" onkeydown="if(event.key==='Enter'){event.preventDefault();addPoToListFromInput();}" />
-              <button type="button" style="max-width:96px;margin-top:0;" onclick="addPoToListFromInput()">+ Добавить</button>
+              <button type="button" class="add-btn-fixed" onclick="addPoToListFromInput()">+ Добавить</button>
             </div>
           </div>
         </div>
 
         <div id="selectedPoChips" class="multi-tags"></div>
-        <div class="hint">Первый номер в списке считается основным PO/TO паллета, остальные сохраняются вместе с ним (и в комментарии/списке).</div>
+        <div class="hint">Первый номер (★) — основной PO/TO паллета, остальные добавляются рядом в список.</div>
+
+        <div class="qty-row">
+          <div>
+            <label>Коробов под PO/TO</label>
+            <input id="wizBoxCount" type="number" min="0" inputmode="numeric" placeholder="Например: 5" />
+          </div>
+          <div>
+            <label>Паллет под PO/TO</label>
+            <input id="wizPalletCount" type="number" min="0" inputmode="numeric" placeholder="Например: 1" />
+          </div>
+        </div>
 
         <div class="ocr-box">
-          <div class="row" style="align-items:center;">
-            <b style="font-size:13px;">📷 Распознать PO / TO с фото этикетки или авто</b>
+          <div class="ocr-head">
+            <b style="font-size:13px;">📷 Фото этикетки / накладной (поиск TO / PO → цифры)</b>
             <span id="ocrStatus" class="badge">OCR готов</span>
           </div>
-          <div class="hint">Сфотографируйте накладную, стикер или борт/документ авто — номера PO/TO и авто подставятся сами.</div>
+          <div class="hint">Сначала ищет буквы TO или PO (включая кириллицу ТО/РО), затем считывает цифры. Номера авто не считываются.</div>
           <input id="ocrPhotoInput" type="file" accept="image/*" capture="environment" onchange="handleOcrPhoto(this)" />
           <div id="ocrCandidates" class="multi-tags"></div>
         </div>
-
-        <label>Авто / номер машины (необязательно)</label>
-        <input id="wizVehicle" placeholder="Например: Е296ОТ161 или У070РА161" oninput="this.value = this.value.toUpperCase()" />
 
         <label>Дата поставки</label>
         <input id="wizDate" type="date" />
@@ -610,8 +651,8 @@
 
 <nav id="bottomTabs" class="tabs hidden no-print">
   <button class="active" onclick="switchTab('scanView', this)">📷 Скан</button>
-  <button onclick="switchTab('listView', this)">📋 В работе</button>
-  <button onclick="switchTab('crossdockView', this)">📦 Кроссдок</button>
+  <button onclick="switchTab('listView', this)">📋 Работа</button>
+  <button onclick="switchTab('crossdockView', this)">📦 Крос.</button>
   <button onclick="switchTab('searchView', this)">
     <span class="nav-icon" aria-hidden="true">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -667,7 +708,6 @@
   let searchPhotoFilter = 'all';
   let selectedCrossdockKeys = new Set();
   let selectedPoList = [];
-  let currentVehicle = '';
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -879,12 +919,12 @@
     document.getElementById('photoPreview').classList.add('hidden');
     document.getElementById('photoInput').value = '';
     document.getElementById('wizNumber').value = '';
-    document.getElementById('wizVehicle').value = '';
+    document.getElementById('wizBoxCount').value = '';
+    document.getElementById('wizPalletCount').value = '';
     document.getElementById('wizComment').value = '';
     document.getElementById('ocrCandidates').innerHTML = '';
     document.getElementById('ocrStatus').textContent = 'OCR готов';
     selectedPoList = [];
-    currentVehicle = '';
     renderPoChips();
     document.getElementById('barcodeNotice').classList.add('hidden');
     selectedCrossdockKeys.clear();
@@ -942,7 +982,7 @@
         : formatPoToDisplay(latest.type, latest.number);
       document.getElementById('passDetails').innerHTML = `
         <b>PO/TO:</b> ${escapeHtml(poListText)}<br>
-        ${latest.vehicle ? `<b>Авто:</b> ${escapeHtml(latest.vehicle)}<br>` : ''}
+        ${(latest.boxCount || latest.palletCount) ? `<b>Состав:</b> ${escapeHtml(String(latest.boxCount || 0))} кор. / ${escapeHtml(String(latest.palletCount || 0))} пал.<br>` : ''}
         <b>Место:</b> ${escapeHtml(latest.zone || 'Зона C')}${latest.gate ? ' • Ворота ' + escapeHtml(latest.gate) : ''}<br>
         <b>Дата поставки:</b> ${escapeHtml(latest.deliveryDate || '—')}<br>
         <b>Скан:</b> ${escapeHtml(latest.timestamp || '—')} (${escapeHtml(latest.employee || '—')})
@@ -1083,14 +1123,15 @@
     if (inpNum) addPoToList(inpNum);
     const poList = selectedPoList.length ? [...selectedPoList] : [];
     const num = poList[0] || '';
-    const vehicle = cleanCodeNoSpace(document.getElementById('wizVehicle').value);
+    const boxCount = Number(document.getElementById('wizBoxCount').value || 0) || 0;
+    const palletCount = Number(document.getElementById('wizPalletCount').value || 0) || 0;
     const selectedXdock = getSelectedCrossdockItems();
     const commentParts = [document.getElementById('wizComment').value.trim()];
     if (poList.length > 1) {
       commentParts.push('Все PO/TO: ' + poList.join(', '));
     }
-    if (vehicle) {
-      commentParts.push('Авто: ' + vehicle);
+    if (boxCount || palletCount) {
+      commentParts.push(`Состав: ${boxCount} кор. / ${palletCount} пал.`);
     }
     if (selectedXdock.length) {
       commentParts.push('Кроссдок: ' + selectedXdock.map(x => `${x.number} (${x.kind})`).join(', '));
@@ -1103,7 +1144,8 @@
       type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
       number: num,
       poList: poList,
-      vehicle: vehicle,
+      boxCount: boxCount,
+      palletCount: palletCount,
       deliveryDate: document.getElementById('wizDate').value,
       zone: document.getElementById('wizZone').value || 'Зона C',
       gate: selectedGate,
@@ -1456,15 +1498,30 @@
     `).join('');
   }
 
-  function extractCodesFromOcrText(text) {
-    const upper = String(text || '').toUpperCase().replace(/Ё/g, 'Е');
-    const poMatches = upper.match(/(?:PO|TO|РO|ТО)[\s\-]*\d{6,12}/g) || [];
-    const codes = [...new Set(poMatches.map(m => m.replace(/^РO/i, 'PO').replace(/^ТО/i, 'TO').replace(/[\s\-]+/g, '')))];
+  function extractPoToFromOcrText(text) {
+    const normalized = String(text || '')
+      .toUpperCase()
+      .replace(/Ё/g, 'Е')
+      .replace(/РO/g, 'PO')
+      .replace(/ТО/g, 'TO')
+      .replace(/\bP0\b/g, 'PO')
+      .replace(/\bT0\b/g, 'TO');
 
-    const plateMatches = upper.match(/[ABEKMHOPCTYXАВЕКМНОРСТУХ]\s*\d{3}\s*[ABEKMHOPCTYXАВЕКМНОРСТУХ]{2}\s*\d{2,3}/g) || [];
-    const vehicles = [...new Set(plateMatches.map(v => v.replace(/\s+/g, '')))];
-
-    return { codes, vehicles };
+    const codes = [];
+    const prefixRegex = /(?:PO|TO)[^0-9A-Z]{0,4}([0-9OIl\s\-]{5,16})/g;
+    let match;
+    while ((match = prefixRegex.exec(normalized)) !== null) {
+      const prefix = match[0].startsWith('TO') ? 'TO' : 'PO';
+      const digits = match[1]
+        .replace(/O/g, '0')
+        .replace(/[IL]/g, '1')
+        .replace(/[^0-9]/g, '');
+      if (digits.length >= 6 && digits.length <= 12) {
+        const code = prefix + digits;
+        if (!codes.includes(code)) codes.push(code);
+      }
+    }
+    return codes;
   }
 
   async function handleOcrPhoto(input) {
@@ -1477,20 +1534,15 @@
       return;
     }
     try {
-      statusEl.textContent = 'Распознаю...';
+      statusEl.textContent = 'Ищу TO/PO...';
       candBox.innerHTML = '';
       const result = await Tesseract.recognize(file, 'rus+eng');
       const text = (result && result.data && result.data.text) ? result.data.text : '';
-      const { codes, vehicles } = extractCodesFromOcrText(text);
-
-      if (vehicles.length) {
-        currentVehicle = vehicles[0];
-        document.getElementById('wizVehicle').value = currentVehicle;
-        showToast('Авто распознано: ' + currentVehicle);
-      }
+      const codes = extractPoToFromOcrText(text);
 
       if (codes.length) {
         codes.forEach(c => addPoToList(c));
+        document.getElementById('wizType').value = codes[0].startsWith('TO') ? 'TO' : 'PO';
         candBox.innerHTML = codes.map(c =>
           `<button type="button" class="chip-btn active" onclick="addPoToList('${escapeHtml(c)}')">+ ${escapeHtml(c)}</button>`
         ).join('');
@@ -1498,7 +1550,7 @@
         showToast('Найдено PO/TO: ' + codes.join(', '));
       } else {
         statusEl.textContent = 'Не найдено';
-        showToast('PO/TO не распознаны — проверьте кадр или введите вручную');
+        showToast('TO/PO не найдены — проверьте кадр или введите вручную');
       }
     } catch (e) {
       statusEl.textContent = 'Ошибка OCR';
