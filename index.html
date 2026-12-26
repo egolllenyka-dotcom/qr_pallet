@@ -25,9 +25,9 @@
       font-family: Inter, system-ui, -apple-system, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 74px;
+      padding-bottom: 78px;
     }
-    .wrap { max-width: 680px; margin: 0 auto; padding: 12px; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 12px; }
     .hidden { display: none !important; }
     .card {
       background: var(--card);
@@ -99,7 +99,7 @@
     .step-pill.done { background: rgba(16,185,129,.2); color: #6ee7b7; border-color: var(--ok); }
     .photo-preview {
       width: 100%;
-      max-height: 260px;
+      max-height: 280px;
       object-fit: cover;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -113,6 +113,21 @@
       font-weight: 700;
       background: rgba(59,130,246,.2);
       color: #93c5fd;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+    .warn-box {
+      background: rgba(245,158,11,.14);
+      border: 1px solid var(--warn);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      margin-top: 8px;
     }
     .tabs {
       position: fixed;
@@ -150,6 +165,7 @@
     .pallet-item {
       border-bottom: 1px solid var(--border);
       padding: 10px 0;
+      cursor: pointer;
     }
     .pallet-item:last-child { border-bottom: none; }
     .qr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
@@ -176,14 +192,14 @@
 
 <div class="wrap">
   <!-- Экран входа -->
-  <section id="loginView" class="card" style="margin-top:40px;">
+  <section id="loginView" class="card" style="margin-top:36px;">
     <h2>Вход сотрудника</h2>
     <label>Выберите ФИО</label>
     <select id="loginUser"></select>
     <label>PIN-код (4 цифры)</label>
     <input id="loginPin" type="password" inputmode="numeric" placeholder="••••" />
     <button onclick="login()">Войти в смену</button>
-    <button class="sec" onclick="loadRefs()">Обновить справочники</button>
+    <button class="sec" onclick="loadRefs(true)">Обновить справочники</button>
   </section>
 
   <!-- Основное приложение -->
@@ -198,7 +214,7 @@
       </div>
     </div>
 
-    <!-- Вкладка 1: 4-шаговый мастер сканирования -->
+    <!-- Вкладка 1: 4-шаговый мастер -->
     <section id="scanView">
       <div class="steps no-print">
         <div id="st1" class="step-pill active">1. QR</div>
@@ -222,7 +238,7 @@
         </div>
       </div>
 
-      <!-- Паспорт QR (если по нему уже есть данные) -->
+      <!-- Паспорт QR -->
       <div id="passportCard" class="card hidden">
         <div class="row" style="align-items:center;">
           <h3 id="passQrTitle" style="margin:0;">PAL-0001</h3>
@@ -240,7 +256,7 @@
       <!-- Шаг 2: Фото паллета -->
       <div id="step2Card" class="card hidden">
         <h3>Шаг 2 — Фото паллета (<span id="wizQrLabel2"></span>)</h3>
-        <p style="font-size:13px;color:var(--muted);margin:0 0 8px;">Сфотографируйте паллет (1 кадр, автоматически сожмётся перед отправкой).</p>
+        <div class="hint">Сфотографируйте паллет (1 кадр, автоматически сожмётся перед отправкой).</div>
         <input id="photoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(this)" />
         <img id="photoPreview" class="photo-preview hidden" alt="Предпросмотр" />
         <div class="row" style="margin-top:10px;">
@@ -249,16 +265,19 @@
         </div>
       </div>
 
-      <!-- Шаг 3: Привязка PO или TO -->
+      <!-- Шаг 3: Привязка PO / TO и учёт штрих-кода этикетки -->
       <div id="step3Card" class="card hidden">
         <h3>Шаг 3 — Привяжите PO или TO</h3>
         <div id="poReader"></div>
         <div class="row">
-          <button onclick="startPoScanner()">📷 Сканировать PO/TO</button>
+          <button onclick="startPoScanner()">📷 Сканировать PO/TO / ШК</button>
           <button class="sec" onclick="stopPoScanner()">Стоп</button>
         </div>
-        <label>Поиск / выбор из плана поставок</label>
+
+        <label>Поиск по плану (номер, поставщик, дата)</label>
+        <input id="planSearch" placeholder="Например: TO051495033 или 16.12.2026" oninput="filterPlanSelect()" />
         <select id="planSelect" onchange="applyPlanSelection()"></select>
+
         <div class="row">
           <div>
             <label>Тип</label>
@@ -269,11 +288,14 @@
           </div>
           <div>
             <label>Номер PO / TO</label>
-            <input id="wizNumber" placeholder="PO035..." />
+            <input id="wizNumber" placeholder="TO051495033" oninput="autoDetectType()" />
           </div>
         </div>
         <label>Дата поставки</label>
         <input id="wizDate" type="date" />
+
+        <div id="barcodeNotice" class="warn-box hidden"></div>
+
         <div class="row" style="margin-top:10px;">
           <button class="sec" onclick="goStep2()">← Шаг 2</button>
           <button class="ok" onclick="goStep4()">Далее: Ворота →</button>
@@ -312,7 +334,7 @@
     <section id="listView" class="hidden card">
       <div class="row" style="align-items:center;">
         <h3 style="margin:0;">Паллеты в работе</h3>
-        <button class="sec" style="max-width:120px;margin:0;" onclick="loadRefs()">Обновить</button>
+        <button class="sec" style="max-width:120px;margin:0;" onclick="loadRefs(true)">Обновить</button>
       </div>
       <div id="activeList"></div>
     </section>
@@ -349,13 +371,24 @@
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbwaTIsYDSm_R7DgmKBPlCmJm9f0Z9FESNdzEruRdEy8U-0CAuVqaJgm_p22ZV86cPiy/exec';
   const RELEASE_STATUS = 'Отгружен / Освободить QR';
-  const DEFAULT_ZONES = ['Зона C', 'Приемка', 'Буфер приемки', 'Мезонин', 'Стеллажное хранение', 'Комплектация / Упаковка', 'Экспедиция / Отгрузка', 'Брак / Карантин'];
-  const DEFAULT_STATUSES = ['Принят', 'В буфере', 'В перемещении', 'На хранении', 'На отгрузке', 'Брак / Розыск', RELEASE_STATUS];
+  const DEFAULT_ZONES = [
+    'Зона C', 'Приемка', 'Буфер приемки', 'Мезонин',
+    'Стеллажное хранение', 'Комплектация / Упаковка',
+    'Экспедиция / Отгрузка', 'Брак / Карантин'
+  ];
+  const DEFAULT_STATUSES = [
+    'Принят', 'В буфере', 'В перемещении', 'На хранении',
+    'На отгрузке', 'Брак / Розыск', RELEASE_STATUS
+  ];
+  const DEFAULT_EMPLOYEES = [
+    { name: 'Админ', role: 'Бригадир', pin: '1111' },
+    { name: 'Приемщик', role: 'Водитель погрузчика', pin: '2222' }
+  ];
 
   let state = {
     zones: [...DEFAULT_ZONES],
     statuses: [...DEFAULT_STATUSES],
-    employees: [],
+    employees: [...DEFAULT_EMPLOYEES],
     plans: [],
     activePallets: {},
     user: JSON.parse(localStorage.getItem('qr_user') || 'null'),
@@ -368,52 +401,93 @@
   let currentPhotoBase64 = '';
   let currentPhotoMime = 'image/jpeg';
   let selectedGate = '';
+  let currentRawBarcode = '';
 
   function showToast(msg) {
     const t = document.getElementById('toast');
     t.textContent = msg;
     t.style.display = 'block';
-    setTimeout(() => t.style.display = 'none', 3200);
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => { t.style.display = 'none'; }, 3400);
   }
 
   function updateNetworkUI() {
     const qLen = state.queue.length;
-    document.getElementById('netStatus').textContent =
-      (navigator.onLine ? 'Онлайн' : 'Офлайн') + (qLen ? ` • В очереди: ${qLen}` : '');
+    const el = document.getElementById('netStatus');
+    if (el) {
+      el.textContent = (navigator.onLine ? 'Онлайн' : 'Офлайн') + (qLen ? ` • В очереди: ${qLen}` : '');
+    }
   }
 
-  async function loadRefs() {
+  function normalizePoToCode(raw) {
+    const clean = String(raw || '').toUpperCase().replace(/\s+/g, '').trim();
+    const match = clean.match(/^(PO|TO)\d+/);
+    return match ? match[0] : '';
+  }
+
+  function autoDetectType() {
+    const inp = document.getElementById('wizNumber');
+    const norm = cleanCodeNoSpace(inp.value);
+    if (norm.startsWith('TO')) document.getElementById('wizType').value = 'TO';
+    else if (norm.startsWith('PO')) document.getElementById('wizType').value = 'PO';
+  }
+
+  function cleanCodeNoSpace(val) {
+    return String(val || '').toUpperCase().replace(/\s+/g, '').trim();
+  }
+
+  async function loadRefs(showMsg) {
+    renderSelects();
     if (!API_URL || API_URL.includes('ВСТАВЬТЕ')) return;
     try {
       const res = await fetch(API_URL);
       const data = await res.json();
-      if (data.zones && data.zones.length) state.zones = data.zones;
+      if (data.zones && data.zones.length) {
+        state.zones = data.zones.includes('Зона C') ? data.zones : ['Зона C', ...data.zones];
+      }
       if (data.statuses && data.statuses.length) state.statuses = data.statuses;
-      if (data.employees) state.employees = data.employees;
+      if (data.employees && data.employees.length) state.employees = data.employees;
       if (data.plans) state.plans = data.plans;
       if (data.activePallets) state.activePallets = data.activePallets;
       renderSelects();
       renderActiveList();
-      showToast('Справочники обновлены');
+      if (showMsg) showToast('Справочники обновлены');
     } catch (e) {
-      showToast('Не удалось загрузить справочники');
+      if (showMsg) showToast('Не удалось загрузить справочники');
     }
   }
 
   function renderSelects() {
     const lu = document.getElementById('loginUser');
-    lu.innerHTML = state.employees.map(e => `<option value="${e.name}">${e.name} (${e.role || 'Сотрудник'})</option>`).join('');
+    lu.innerHTML = state.employees.map(e =>
+      `<option value="${escapeHtml(e.name)}">${escapeHtml(e.name)} (${escapeHtml(e.role || 'Сотрудник')})</option>`
+    ).join('');
 
     const wz = document.getElementById('wizZone');
-    wz.innerHTML = state.zones.map(z => `<option value="${z}">${z}</option>`).join('');
+    wz.innerHTML = state.zones.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join('');
     if (state.zones.includes('Зона C')) wz.value = 'Зона C';
 
     const ws = document.getElementById('wizStatus');
-    ws.innerHTML = state.statuses.map(s => `<option value="${s}">${s}</option>`).join('');
+    ws.innerHTML = state.statuses.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
 
+    filterPlanSelect();
+  }
+
+  function filterPlanSelect() {
+    const q = (document.getElementById('planSearch')?.value || '').toLowerCase().replace(/\s+/g, '');
     const ps = document.getElementById('planSelect');
-    ps.innerHTML = '<option value="">— выбрать из плана —</option>' +
-      state.plans.map((p, i) => `<option value="${i}">${p.number} • ${p.supplier || ''}</option>`).join('');
+    const options = ['<option value="">— выбрать из плана —</option>'];
+    state.plans.forEach((p, i) => {
+      const hay = `${p.number || ''} ${p.supplier || ''} ${p.date || ''}`.toLowerCase().replace(/\s+/g, '');
+      if (!q || hay.includes(q)) {
+        options.push(`<option value="${i}">${escapeHtml(p.number || '')} • ${escapeHtml(p.supplier || '')} ${p.date ? '(' + escapeHtml(p.date) + ')' : ''}</option>`);
+      }
+    });
+    ps.innerHTML = options.join('');
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   function login() {
@@ -473,9 +547,13 @@
     stopPoScanner();
     currentQr = '';
     currentPhotoBase64 = '';
+    currentRawBarcode = '';
     selectedGate = '';
     document.getElementById('photoPreview').classList.add('hidden');
     document.getElementById('photoInput').value = '';
+    document.getElementById('wizNumber').value = '';
+    document.getElementById('wizComment').value = '';
+    document.getElementById('barcodeNotice').classList.add('hidden');
     document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('active'));
     hideAllScanCards();
     document.getElementById('step1Card').classList.remove('hidden');
@@ -520,11 +598,11 @@
       document.getElementById('passQrTitle').textContent = qrId;
       document.getElementById('passStatusBadge').textContent = latest.status || 'В работе';
       document.getElementById('passDetails').innerHTML = `
-        <b>PO/TO:</b> ${latest.type || ''} ${latest.number || '—'}<br>
-        <b>Место:</b> ${latest.zone || '—'}${latest.gate ? ' • Ворота ' + latest.gate : ''}<br>
-        <b>Дата поставки:</b> ${latest.deliveryDate || '—'}<br>
-        <b>Скан:</b> ${latest.timestamp || '—'} (${latest.employee || '—'})
-        ${latest.comment ? `<br><b>Комментарий:</b> ${latest.comment}` : ''}
+        <b>PO/TO:</b> ${escapeHtml(latest.type || '')} ${escapeHtml(latest.number || '—')}<br>
+        <b>Место:</b> ${escapeHtml(latest.zone || '—')}${latest.gate ? ' • Ворота ' + escapeHtml(latest.gate) : ''}<br>
+        <b>Дата поставки:</b> ${escapeHtml(latest.deliveryDate || '—')}<br>
+        <b>Скан:</b> ${escapeHtml(latest.timestamp || '—')} (${escapeHtml(latest.employee || '—')})
+        ${latest.comment ? `<br><b>Комментарий:</b> ${escapeHtml(latest.comment)}` : ''}
       `;
       const img = document.getElementById('passPhoto');
       if (latest.photoUrl) {
@@ -583,14 +661,45 @@
 
   async function startPoScanner() {
     if (!poQr) poQr = new Html5Qrcode('poReader');
+    const formats = [
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.ITF
+    ];
+    const notice = document.getElementById('barcodeNotice');
     try {
-      await poQr.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, txt => {
-        stopPoScanner();
-        const code = txt.trim();
-        document.getElementById('wizNumber').value = code;
-        document.getElementById('wizType').value = code.toUpperCase().startsWith('TO') ? 'TO' : 'PO';
-        showToast('Считано: ' + code);
-      });
+      await poQr.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 260, height: 140 }, formatsToSupport: formats },
+        txt => {
+          stopPoScanner();
+          const raw = txt.trim();
+          const parsed = normalizePoToCode(raw);
+          if (parsed) {
+            currentRawBarcode = '';
+            notice.classList.add('hidden');
+            document.getElementById('wizNumber').value = parsed;
+            document.getElementById('wizType').value = parsed.startsWith('TO') ? 'TO' : 'PO';
+            showToast('Считана поставка: ' + parsed);
+          } else {
+            currentRawBarcode = raw;
+            const compact = cleanCodeNoSpace(raw);
+            const byPlan = state.plans.find(p => cleanCodeNoSpace(p.number).includes(compact));
+            if (byPlan) {
+              notice.classList.add('hidden');
+              document.getElementById('wizNumber').value = byPlan.number;
+              document.getElementById('wizType').value = cleanCodeNoSpace(byPlan.number).startsWith('TO') ? 'TO' : 'PO';
+              showToast('Найдено по коду: ' + byPlan.number);
+            } else {
+              notice.textContent = `Считан технический штрих-код короба (${raw}). Сверьте PO/TO на этикетке (например TO051495033) или выберите из плана.`;
+              notice.classList.remove('hidden');
+              showToast('Штрих-код короба сохранён для контроля');
+            }
+          }
+        }
+      );
     } catch (e) { showToast('Нет доступа к камере'); }
   }
 
@@ -603,16 +712,17 @@
     if (idx === '') return;
     const p = state.plans[Number(idx)];
     if (!p) return;
-    document.getElementById('wizType').value = p.type || (p.number.startsWith('TO') ? 'TO' : 'PO');
-    document.getElementById('wizNumber').value = p.number || '';
+    const num = cleanCodeNoSpace(p.number);
+    document.getElementById('wizNumber').value = num;
+    document.getElementById('wizType').value = p.type || (num.startsWith('TO') ? 'TO' : 'PO');
     if (p.date) document.getElementById('wizDate').value = p.date;
   }
 
   function goStep4() {
     stopPoScanner();
-    if (!document.getElementById('wizNumber').value.trim()) {
-      return showToast('Укажите номер PO или TO');
-    }
+    const num = cleanCodeNoSpace(document.getElementById('wizNumber').value);
+    if (!num) return showToast('Укажите номер PO или TO');
+    document.getElementById('wizNumber').value = num;
     hideAllScanCards();
     document.getElementById('step4Card').classList.remove('hidden');
     setStepHighlight(4);
@@ -626,17 +736,22 @@
 
   async function savePalletRecord() {
     if (!selectedGate) return showToast('Выберите ворота (28, 27, 26, 23 или 22)');
+    const num = cleanCodeNoSpace(document.getElementById('wizNumber').value);
+    const commentParts = [document.getElementById('wizComment').value.trim()];
+    if (currentRawBarcode) commentParts.push('ШК короба: ' + currentRawBarcode);
+
     const rec = {
       timestamp: new Date().toISOString(),
       qr: currentQr,
       type: document.getElementById('wizType').value,
-      number: document.getElementById('wizNumber').value.trim(),
+      number: num,
       deliveryDate: document.getElementById('wizDate').value,
       zone: document.getElementById('wizZone').value,
       gate: selectedGate,
       status: document.getElementById('wizStatus').value,
       employee: state.user ? state.user.name : '',
-      comment: document.getElementById('wizComment').value.trim(),
+      comment: commentParts.filter(Boolean).join(' | '),
+      rawBarcode: currentRawBarcode,
       photoBase64: currentPhotoBase64,
       photoMime: currentPhotoMime
     };
@@ -695,10 +810,10 @@
       return;
     }
     box.innerHTML = items.map(p => `
-      <div class="pallet-item" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); openQr('${p.qr}')">
-        <b>${p.qr}</b> • ${p.type || ''} ${p.number || ''}
+      <div class="pallet-item" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); openQr('${escapeHtml(p.qr)}')">
+        <b>${escapeHtml(p.qr)}</b> • ${escapeHtml(p.type || '')} ${escapeHtml(p.number || '')}
         <div style="font-size:12px;color:var(--muted);">
-          ${p.zone || ''}${p.gate ? ' • Ворота ' + p.gate : ''} • ${p.status || ''}
+          ${escapeHtml(p.zone || '')}${p.gate ? ' • Ворота ' + escapeHtml(p.gate) : ''} • ${escapeHtml(p.status || '')}
         </div>
       </div>
     `).join('');
@@ -707,7 +822,7 @@
   function addQrTile(area, code, caption) {
     const tile = document.createElement('div');
     tile.className = 'qr-tile';
-    tile.innerHTML = `<div><b>${code}</b></div><div class="qr-box"></div><div>${caption}</div>`;
+    tile.innerHTML = `<div><b>${escapeHtml(code)}</b></div><div class="qr-box"></div><div>${caption}</div>`;
     area.appendChild(tile);
     new QRCode(tile.querySelector('.qr-box'), { text: code, width: 100, height: 100 });
   }
@@ -730,7 +845,7 @@
   function generateZoneQRs() {
     const area = document.getElementById('printArea');
     area.innerHTML = '';
-    state.zones.forEach((z, idx) => addQrTile(area, 'ZONE-' + (idx + 1), `<b>${z}</b>`));
+    state.zones.forEach((z, idx) => addQrTile(area, 'ZONE-' + (idx + 1), `<b>${escapeHtml(z)}</b>`));
   }
 
   window.addEventListener('online', () => { updateNetworkUI(); syncQueue(); });
