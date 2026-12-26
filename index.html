@@ -124,6 +124,31 @@
       gap: 10px;
       margin-top: 10px;
     }
+    .qty-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .photo-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .photo-counter {
+      font-size: 12px;
+      color: #6ee7b7;
+      font-weight: 700;
+      margin-top: 6px;
+    }
     .gates {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -477,7 +502,9 @@
         <h3>Шаг 2 — Фото паллета (<span id="wizQrLabel2"></span>)</h3>
         <div class="hint">Сфотографируйте паллет (1 кадр, автоматически сожмётся перед отправкой).</div>
         <input id="photoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(this)" />
+        <div id="photoCounter" class="photo-counter">Фото: 0 шт</div>
         <img id="photoPreview" class="photo-preview hidden" alt="Предпросмотр" />
+        <button type="button" id="clearPhotoBtn" class="sec hidden" onclick="clearSelectedPhoto()">Удалить фото</button>
         <div class="row" style="margin-top:10px;">
           <button class="sec" onclick="resetToStep1()">← Шаг 1</button>
           <button class="ok" onclick="goStep3()">Далее: PO/TO →</button>
@@ -517,15 +544,34 @@
         <div id="selectedPoChips" class="multi-tags"></div>
         <div class="hint">Первый номер (★) — основной PO/TO паллета, остальные добавляются рядом в список.</div>
 
+        <div class="row" style="margin-top:10px;align-items:end;">
+          <div>
+            <label>Что считаем (1 ед. = шт)</label>
+            <select id="wizUnitMode" onchange="syncQtyWithUnits('mode')">
+              <option value="boxes">Короба (= шт)</option>
+              <option value="pallets">Паллеты (= шт)</option>
+            </select>
+          </div>
+          <div>
+            <label>Количество (шт)</label>
+            <input id="wizQtyPcs" type="number" min="0" inputmode="numeric" placeholder="Например: 10" oninput="syncQtyWithUnits('pcs')" />
+          </div>
+        </div>
+
         <div class="qty-row">
           <div>
             <label>Коробов под PO/TO</label>
-            <input id="wizBoxCount" type="number" min="0" inputmode="numeric" placeholder="Например: 5" />
+            <input id="wizBoxCount" type="number" min="0" inputmode="numeric" placeholder="0" oninput="syncQtyWithUnits('boxes')" />
           </div>
           <div>
             <label>Паллет под PO/TO</label>
-            <input id="wizPalletCount" type="number" min="0" inputmode="numeric" placeholder="Например: 1" />
+            <input id="wizPalletCount" type="number" min="0" inputmode="numeric" placeholder="0" oninput="syncQtyWithUnits('pallets')" />
           </div>
+        </div>
+
+        <div class="qty-summary">
+          <span id="qtySummaryText">Итого: 0 шт • Фото: 0 шт</span>
+          <button type="button" class="chip-btn active" onclick="applyEqualUnits()">Равно кол-ву шт</button>
         </div>
 
         <label>Дата поставки</label>
@@ -949,8 +995,12 @@
     document.getElementById('photoPreview').classList.add('hidden');
     document.getElementById('photoInput').value = '';
     document.getElementById('wizNumber').value = '';
+    document.getElementById('wizUnitMode').value = 'boxes';
+    document.getElementById('wizQtyPcs').value = '';
     document.getElementById('wizBoxCount').value = '';
     document.getElementById('wizPalletCount').value = '';
+    updatePhotoCounterUI();
+    updateQtySummaryUI();
     document.getElementById('wizComment').value = '';
     selectedPoList = [];
     renderPoChips();
@@ -1053,6 +1103,8 @@
         const prev = document.getElementById('photoPreview');
         prev.src = currentPhotoBase64;
         prev.classList.remove('hidden');
+        updatePhotoCounterUI();
+        updateQtySummaryUI();
       };
       img.src = e.target.result;
     };
@@ -1066,7 +1118,10 @@
   }
 
   async function startPoScanner() {
-    if (!poQr) poQr = new Html5Qrcode('poReader');
+    await stopScannerInstance(html5Qr);
+    await stopScannerInstance(poQr);
+    await new Promise(r => setTimeout(r, 200));
+    poQr = new Html5Qrcode('poReader');
     const formats = [
       Html5QrcodeSupportedFormats.QR_CODE,
       Html5QrcodeSupportedFormats.CODE_128,
@@ -1147,16 +1202,25 @@
     if (inpNum) addPoToList(inpNum);
     const poList = selectedPoList.length ? [...selectedPoList] : [];
     const num = poList[0] || '';
-    const boxCount = Number(document.getElementById('wizBoxCount').value || 0) || 0;
-    const palletCount = Number(document.getElementById('wizPalletCount').value || 0) || 0;
+    const unitMode = document.getElementById('wizUnitMode')?.value || 'boxes';
+    let qtyPcs = Number(document.getElementById('wizQtyPcs')?.value || 0) || 0;
+    let boxCount = Number(document.getElementById('wizBoxCount').value || 0) || 0;
+    let palletCount = Number(document.getElementById('wizPalletCount').value || 0) || 0;
+    if (!qtyPcs) qtyPcs = unitMode === 'pallets' ? palletCount : boxCount;
+    if (unitMode === 'pallets') {
+      palletCount = qtyPcs;
+      if (!boxCount) boxCount = qtyPcs;
+    } else {
+      boxCount = qtyPcs;
+      if (!palletCount) palletCount = qtyPcs;
+    }
+    const photoCount = currentPhotoBase64 ? 1 : 0;
     const selectedXdock = getSelectedCrossdockItems();
     const commentParts = [document.getElementById('wizComment').value.trim()];
     if (poList.length > 1) {
       commentParts.push('Все PO/TO: ' + poList.join(', '));
     }
-    if (boxCount || palletCount) {
-      commentParts.push(`Состав: ${boxCount} кор. / ${palletCount} пал.`);
-    }
+    commentParts.push(`Кол-во: ${qtyPcs} шт (кор: ${boxCount}, пал: ${palletCount}, фото: ${photoCount})`);
     if (selectedXdock.length) {
       commentParts.push('Кроссдок: ' + selectedXdock.map(x => `${x.number} (${x.kind})`).join(', '));
     }
@@ -1168,8 +1232,10 @@
       type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
       number: num,
       poList: poList,
+      qtyPcs: qtyPcs,
       boxCount: boxCount,
       palletCount: palletCount,
+      photoCount: photoCount,
       deliveryDate: document.getElementById('wizDate').value,
       zone: document.getElementById('wizZone').value || 'Зона C',
       gate: selectedGate,
@@ -1520,6 +1586,91 @@
         <button type="button" onclick="removePoFromList('${escapeHtml(code)}')" aria-label="Удалить">×</button>
       </span>
     `).join('');
+  }
+
+
+  async function stopScannerInstance(inst) {
+    if (!inst) return;
+    try {
+      if (inst.isScanning) await inst.stop();
+      await inst.clear();
+    } catch (e) {}
+  }
+
+  function clearSelectedPhoto() {
+    currentPhotoBase64 = '';
+    document.getElementById('photoInput').value = '';
+    const prev = document.getElementById('photoPreview');
+    prev.removeAttribute('src');
+    prev.classList.add('hidden');
+    updatePhotoCounterUI();
+    updateQtySummaryUI();
+  }
+
+  function updatePhotoCounterUI() {
+    const cnt = currentPhotoBase64 ? 1 : 0;
+    const el = document.getElementById('photoCounter');
+    const btn = document.getElementById('clearPhotoBtn');
+    if (el) el.textContent = `Фото: ${cnt} шт`;
+    if (btn) btn.classList.toggle('hidden', cnt === 0);
+  }
+
+  function syncQtyWithUnits(source) {
+    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
+    const pcsEl = document.getElementById('wizQtyPcs');
+    const boxEl = document.getElementById('wizBoxCount');
+    const palEl = document.getElementById('wizPalletCount');
+    if (!pcsEl || !boxEl || !palEl) return;
+
+    if (source === 'pcs') {
+      const val = Math.max(0, Number(pcsEl.value || 0) || 0);
+      if (mode === 'pallets') palEl.value = val ? String(val) : '';
+      else boxEl.value = val ? String(val) : '';
+    } else if (source === 'boxes') {
+      const val = Math.max(0, Number(boxEl.value || 0) || 0);
+      if (mode === 'boxes') pcsEl.value = val ? String(val) : '';
+    } else if (source === 'pallets') {
+      const val = Math.max(0, Number(palEl.value || 0) || 0);
+      if (mode === 'pallets') pcsEl.value = val ? String(val) : '';
+    } else if (source === 'mode') {
+      const current = Number(pcsEl.value || 0) || 0;
+      if (current > 0) {
+        if (mode === 'pallets') palEl.value = String(current);
+        else boxEl.value = String(current);
+      }
+    }
+    updateQtySummaryUI();
+  }
+
+  function applyEqualUnits() {
+    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
+    const pcsEl = document.getElementById('wizQtyPcs');
+    const boxEl = document.getElementById('wizBoxCount');
+    const palEl = document.getElementById('wizPalletCount');
+    const base = Number(pcsEl.value || 0) || Number(boxEl.value || 0) || Number(palEl.value || 0) || 1;
+    pcsEl.value = String(base);
+    if (mode === 'pallets') {
+      palEl.value = String(base);
+      if (!Number(boxEl.value || 0)) boxEl.value = String(base);
+    } else {
+      boxEl.value = String(base);
+      if (!Number(palEl.value || 0)) palEl.value = String(base);
+    }
+    updateQtySummaryUI();
+    showToast(`Установлено: ${base} шт`);
+  }
+
+  function updateQtySummaryUI() {
+    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
+    const pcs = Number(document.getElementById('wizQtyPcs')?.value || 0) || 0;
+    const boxes = Number(document.getElementById('wizBoxCount')?.value || 0) || 0;
+    const pallets = Number(document.getElementById('wizPalletCount')?.value || 0) || 0;
+    const photos = currentPhotoBase64 ? 1 : 0;
+    const unitLabel = mode === 'pallets' ? 'пал.' : 'кор.';
+    const el = document.getElementById('qtySummaryText');
+    if (el) {
+      el.textContent = `Итого: ${pcs} шт (${unitLabel}) • Кор: ${boxes} • Пал: ${pallets} • Фото: ${photos} шт`;
+    }
   }
 
   function addQrTile(area, code, caption) {
