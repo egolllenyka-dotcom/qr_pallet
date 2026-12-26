@@ -432,11 +432,14 @@
     const prefix = document.getElementById('qrPrefix').value || 'PAL-';
     const from = Number(document.getElementById('qrFrom').value || 1);
     const count = Math.min(Number(document.getElementById('qrCount').value || 12), 60);
+    const now = new Date();
+    const todayStr = now.toLocaleDateString('ru-RU');
+    const dayName = now.toLocaleDateString('ru-RU', { weekday: 'short' }).toUpperCase();
     const area = document.getElementById('printArea');
     area.innerHTML = '';
     for (let i = 0; i < count; i++) {
       const code = prefix + String(from + i).padStart(4, '0');
-      addQrTile(area, code, 'Дата: ____.__.____  ПВ/ТО: ________');
+      addQrTile(area, code, `<b>${todayStr} (${dayName})</b><br>ПВ/ТО: ____________`);
     }
   }
   function generateZoneQRs() {
