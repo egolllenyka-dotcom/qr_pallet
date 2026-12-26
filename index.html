@@ -138,16 +138,75 @@
       font-size: 13px;
     }
     .photo-strip {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
       gap: 8px;
-      margin-top: 8px;
+      margin-top: 10px;
+    }
+    .photo-thumb-wrap {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      aspect-ratio: 4 / 3;
+    }
+    .photo-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-thumb-idx {
+      position: absolute;
+      left: 6px;
+      bottom: 6px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(7, 11, 20, 0.82);
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .photo-thumb-del {
+      position: absolute;
+      right: 4px;
+      top: 4px;
+      width: 24px !important;
+      height: 24px;
+      padding: 0 !important;
+      margin: 0 !important;
+      border-radius: 999px;
+      font-size: 13px;
+      line-height: 1;
+      background: rgba(239, 68, 68, 0.92) !important;
+      box-shadow: none !important;
     }
     .photo-counter {
       font-size: 12px;
       color: #6ee7b7;
       font-weight: 700;
-      margin-top: 6px;
+      margin-top: 8px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.78);
+      backdrop-filter: blur(8px);
+      z-index: 120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: #141d2f;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
     }
     .gates {
       display: grid;
@@ -500,11 +559,12 @@
       <!-- Шаг 2: Фото паллета -->
       <div id="step2Card" class="card hidden">
         <h3>Шаг 2 — Фото паллета (<span id="wizQrLabel2"></span>)</h3>
-        <div class="hint">Сфотографируйте паллет (1 кадр, автоматически сожмётся перед отправкой).</div>
-        <input id="photoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(this)" />
-        <div id="photoCounter" class="photo-counter">Фото: 0 шт</div>
-        <img id="photoPreview" class="photo-preview hidden" alt="Предпросмотр" />
-        <button type="button" id="clearPhotoBtn" class="sec hidden" onclick="clearSelectedPhoto()">Удалить фото</button>
+        <div id="photoReqBanner" class="warn-box hidden"></div>
+        <div class="hint">Сделайте фото по количеству коробов/паллет (кадры автоматически сожмутся перед отправкой).</div>
+        <input id="photoInput" type="file" accept="image/*" capture="environment" multiple onchange="handlePhotoSelected(this)" />
+        <div id="photoCounter" class="photo-counter">Фото: 0 / 0 шт</div>
+        <div id="photoStrip" class="photo-strip"></div>
+        <button type="button" id="clearPhotoBtn" class="sec hidden" onclick="clearSelectedPhoto()">Очистить все фото</button>
         <div class="row" style="margin-top:10px;">
           <button class="sec" onclick="resetToStep1()">← Шаг 1</button>
           <button class="ok" onclick="goStep3()">Далее: PO/TO →</button>
@@ -744,6 +804,32 @@
   <button onclick="logout()">🚪 Выход</button>
 </nav>
 
+<div id="photoGateModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h3 style="margin-bottom:6px;">Нужно фото по количеству</h3>
+    <div class="hint" style="margin-top:0;">Перед переходом на Шаг 3 укажите, сколько коробов или паллет на паллете — столько фотографий потребуется.</div>
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>Единица учёта</label>
+        <select id="gateUnitMode" onchange="syncGateQtyInputs('mode')">
+          <option value="boxes">Короба (= шт)</option>
+          <option value="pallets">Паллеты (= шт)</option>
+        </select>
+      </div>
+      <div>
+        <label>Количество (шт)</label>
+        <input id="gateQtyInput" type="number" min="1" inputmode="numeric" placeholder="Например: 3" oninput="syncGateQtyInputs('qty')" />
+      </div>
+    </div>
+    <div id="gatePhotoStatus" class="photo-counter">Загружено фото: 0 шт</div>
+    <div class="row" style="margin-top:12px;">
+      <button type="button" class="sec" onclick="closePhotoGateModal()">Отмена</button>
+      <button type="button" onclick="takePhotoFromGateModal()">📷 Сделать фото</button>
+      <button type="button" class="ok" onclick="confirmPhotoGateAndGoStep3()">В Шаг 3 →</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -777,6 +863,8 @@
   let html5Qr = null;
   let poQr = null;
   let currentQr = '';
+  let photoList = [];
+  let requiredPhotoCount = 0;
   let currentPhotoBase64 = '';
   let currentPhotoMime = 'image/jpeg';
   let selectedGate = '';
@@ -836,9 +924,15 @@
 
   function setPassportPhoto(latest) {
     const img = document.getElementById('passPhoto');
+    const firstListPhoto = (latest && Array.isArray(latest.photoList) && latest.photoList.length)
+      ? latest.photoList[0]
+      : '';
     const candidates = [
       toDirectPhotoUrl(latest && latest.photoUrl),
       latest && latest.photoUrl ? String(latest.photoUrl).replace('/view', '/preview') : '',
+      firstListPhoto
+        ? (firstListPhoto.startsWith('data:') ? firstListPhoto : `data:image/jpeg;base64,${firstListPhoto}`)
+        : '',
       latest && latest.photoBase64
         ? (latest.photoBase64.startsWith('data:') ? latest.photoBase64 : `data:image/jpeg;base64,${latest.photoBase64}`)
         : ''
@@ -989,11 +1083,14 @@
   function resetToStep1() {
     stopPoScanner();
     currentQr = '';
+    photoList = [];
+    requiredPhotoCount = 0;
     currentPhotoBase64 = '';
     currentRawBarcode = '';
     selectedGate = '';
-    document.getElementById('photoPreview').classList.add('hidden');
     document.getElementById('photoInput').value = '';
+    const banner = document.getElementById('photoReqBanner');
+    if (banner) { banner.textContent = ''; banner.classList.add('hidden'); }
     document.getElementById('wizNumber').value = '';
     document.getElementById('wizUnitMode').value = 'boxes';
     document.getElementById('wizQtyPcs').value = '';
@@ -1082,36 +1179,141 @@
 
   function goStep2() { startWizardStep2(); }
 
-  function handlePhotoSelected(input) {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 1280;
-        let w = img.width, h = img.height;
-        if (w > maxSide || h > maxSide) {
-          if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
-          else { w = Math.round(w * maxSide / h); h = maxSide; }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        currentPhotoMime = 'image/jpeg';
-        currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.75);
-        const prev = document.getElementById('photoPreview');
-        prev.src = currentPhotoBase64;
-        prev.classList.remove('hidden');
-        updatePhotoCounterUI();
-        updateQtySummaryUI();
+  function compressImageFile(file) {
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 1280;
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
+            else { w = Math.round(w * maxSide / h); h = maxSide; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.75));
+        };
+        img.src = e.target.result;
       };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handlePhotoSelected(input) {
+    const files = Array.from((input && input.files) || []);
+    if (!files.length) return;
+    for (const file of files) {
+      const dataUrl = await compressImageFile(file);
+      photoList.push(dataUrl);
+    }
+    currentPhotoMime = 'image/jpeg';
+    currentPhotoBase64 = photoList[0] || '';
+    input.value = '';
+    updatePhotoCounterUI();
+    updateQtySummaryUI();
+    const modal = document.getElementById('photoGateModal');
+    if (modal && !modal.classList.contains('hidden')) {
+      updateGateModalStatus();
+    }
+  }
+
+  function getExpectedPhotoCount() {
+    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
+    const pcs = Number(document.getElementById('wizQtyPcs')?.value || 0) || 0;
+    const boxes = Number(document.getElementById('wizBoxCount')?.value || 0) || 0;
+    const pallets = Number(document.getElementById('wizPalletCount')?.value || 0) || 0;
+    const unitQty = mode === 'pallets' ? pallets : boxes;
+    return Math.max(requiredPhotoCount || 0, pcs || 0, unitQty || 0);
+  }
+
+  function openPhotoGateModal(suggestedQty) {
+    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
+    const gateMode = document.getElementById('gateUnitMode');
+    const gateQty = document.getElementById('gateQtyInput');
+    if (gateMode) gateMode.value = mode;
+    const currentNeed = suggestedQty || getExpectedPhotoCount() || Math.max(1, photoList.length || 1);
+    if (gateQty) gateQty.value = String(currentNeed);
+    updateGateModalStatus();
+    document.getElementById('photoGateModal').classList.remove('hidden');
+  }
+
+  function closePhotoGateModal() {
+    document.getElementById('photoGateModal').classList.add('hidden');
+  }
+
+  function syncGateQtyInputs(source) {
+    const gateMode = document.getElementById('gateUnitMode')?.value || 'boxes';
+    const gateQty = Number(document.getElementById('gateQtyInput')?.value || 0) || 0;
+    const wizMode = document.getElementById('wizUnitMode');
+    if (wizMode && source === 'mode') wizMode.value = gateMode;
+    if (gateQty > 0) {
+      requiredPhotoCount = gateQty;
+      const pcsEl = document.getElementById('wizQtyPcs');
+      const boxEl = document.getElementById('wizBoxCount');
+      const palEl = document.getElementById('wizPalletCount');
+      if (pcsEl) pcsEl.value = String(gateQty);
+      if (gateMode === 'pallets') {
+        if (palEl) palEl.value = String(gateQty);
+        if (boxEl && !Number(boxEl.value || 0)) boxEl.value = String(gateQty);
+      } else {
+        if (boxEl) boxEl.value = String(gateQty);
+        if (palEl && !Number(palEl.value || 0)) palEl.value = String(gateQty);
+      }
+    }
+    updatePhotoCounterUI();
+    updateQtySummaryUI();
+    updateGateModalStatus();
+  }
+
+  function updateGateModalStatus() {
+    const need = Math.max(1, Number(document.getElementById('gateQtyInput')?.value || requiredPhotoCount || 1));
+    const el = document.getElementById('gatePhotoStatus');
+    if (el) {
+      el.textContent = `Загружено фото: ${photoList.length} из ${need} шт`;
+      el.style.color = photoList.length >= need ? '#6ee7b7' : '#fde68a';
+    }
+  }
+
+  function takePhotoFromGateModal() {
+    const inp = document.getElementById('photoInput');
+    if (inp) inp.click();
+  }
+
+  function confirmPhotoGateAndGoStep3() {
+    syncGateQtyInputs('qty');
+    const need = Math.max(1, Number(document.getElementById('gateQtyInput')?.value || requiredPhotoCount || 1));
+    if (photoList.length < need) {
+      const left = need - photoList.length;
+      showToast(`Нужно ещё фото: ${left} шт (всего ${need})`);
+      takePhotoFromGateModal();
+      return;
+    }
+    closePhotoGateModal();
+    hideAllScanCards();
+    document.getElementById('step3Card').classList.remove('hidden');
+    setStepHighlight(3);
   }
 
   function goStep3() {
+    const expected = getExpectedPhotoCount();
+    if (expected > 0 && photoList.length < expected) {
+      const banner = document.getElementById('photoReqBanner');
+      if (banner) {
+        banner.textContent = `Требуется фото: ${expected} шт (загружено ${photoList.length}). Укажите количество и сделайте недостающие кадры.`;
+        banner.classList.remove('hidden');
+      }
+      openPhotoGateModal(expected);
+      return;
+    }
+    if (!photoList.length) {
+      openPhotoGateModal(1);
+      return;
+    }
+    const banner = document.getElementById('photoReqBanner');
+    if (banner) banner.classList.add('hidden');
     hideAllScanCards();
     document.getElementById('step3Card').classList.remove('hidden');
     setStepHighlight(3);
@@ -1214,7 +1416,8 @@
       boxCount = qtyPcs;
       if (!palletCount) palletCount = qtyPcs;
     }
-    const photoCount = currentPhotoBase64 ? 1 : 0;
+    const photoCount = photoList.length;
+    currentPhotoBase64 = photoList[0] || '';
     const selectedXdock = getSelectedCrossdockItems();
     const commentParts = [document.getElementById('wizComment').value.trim()];
     if (poList.length > 1) {
@@ -1236,6 +1439,7 @@
       boxCount: boxCount,
       palletCount: palletCount,
       photoCount: photoCount,
+      photoList: [...photoList],
       deliveryDate: document.getElementById('wizDate').value,
       zone: document.getElementById('wizZone').value || 'Зона C',
       gate: selectedGate,
@@ -1598,21 +1802,42 @@
   }
 
   function clearSelectedPhoto() {
+    photoList = [];
     currentPhotoBase64 = '';
     document.getElementById('photoInput').value = '';
-    const prev = document.getElementById('photoPreview');
-    prev.removeAttribute('src');
-    prev.classList.add('hidden');
     updatePhotoCounterUI();
     updateQtySummaryUI();
   }
 
+  function removePhotoAt(idx) {
+    photoList.splice(idx, 1);
+    currentPhotoBase64 = photoList[0] || '';
+    updatePhotoCounterUI();
+    updateQtySummaryUI();
+    const modal = document.getElementById('photoGateModal');
+    if (modal && !modal.classList.contains('hidden')) updateGateModalStatus();
+  }
+
   function updatePhotoCounterUI() {
-    const cnt = currentPhotoBase64 ? 1 : 0;
+    const cnt = photoList.length;
+    const need = getExpectedPhotoCount();
     const el = document.getElementById('photoCounter');
     const btn = document.getElementById('clearPhotoBtn');
-    if (el) el.textContent = `Фото: ${cnt} шт`;
+    const strip = document.getElementById('photoStrip');
+    if (el) {
+      el.textContent = need > 0 ? `Фото: ${cnt} / ${need} шт` : `Фото: ${cnt} шт`;
+      el.style.color = (need > 0 && cnt < need) ? '#fde68a' : '#6ee7b7';
+    }
     if (btn) btn.classList.toggle('hidden', cnt === 0);
+    if (strip) {
+      strip.innerHTML = photoList.map((srcImg, idx) => `
+        <div class="photo-thumb-wrap">
+          <img src="${srcImg}" alt="Фото ${idx + 1}" />
+          <span class="photo-thumb-idx">#${idx + 1}</span>
+          <button type="button" class="photo-thumb-del" onclick="removePhotoAt(${idx})" aria-label="Удалить фото">×</button>
+        </div>
+      `).join('');
+    }
   }
 
   function syncQtyWithUnits(source) {
@@ -1665,7 +1890,7 @@
     const pcs = Number(document.getElementById('wizQtyPcs')?.value || 0) || 0;
     const boxes = Number(document.getElementById('wizBoxCount')?.value || 0) || 0;
     const pallets = Number(document.getElementById('wizPalletCount')?.value || 0) || 0;
-    const photos = currentPhotoBase64 ? 1 : 0;
+    const photos = photoList.length;
     const unitLabel = mode === 'pallets' ? 'пал.' : 'кор.';
     const el = document.getElementById('qtySummaryText');
     if (el) {
