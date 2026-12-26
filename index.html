@@ -6,6 +6,7 @@
   <title>Склад — QR-трекер паллет</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -256,6 +257,40 @@
       background: rgba(16,185,129,.2);
       color: #6ee7b7;
     }
+    .multi-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .po-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(59,130,246,.22);
+      border: 1px solid var(--accent);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .po-chip button {
+      width: auto;
+      margin: 0;
+      padding: 0 4px;
+      background: transparent;
+      color: #fca5a5;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .ocr-box {
+      background: var(--card-2);
+      border: 1px dashed var(--accent);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 8px;
+    }
     .pallet-item:last-child { border-bottom: none; }
     .qr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
     .qr-tile {
@@ -376,10 +411,30 @@
             </select>
           </div>
           <div>
-            <label>Номер PO / TO</label>
-            <input id="wizNumber" placeholder="TO051495033" oninput="autoDetectType()" />
+            <label>Добавить PO / TO (можно несколько)</label>
+            <div class="row" style="margin-top:0;">
+              <input id="wizNumber" placeholder="TO051495033" oninput="autoDetectType()" onkeydown="if(event.key==='Enter'){event.preventDefault();addPoToListFromInput();}" />
+              <button type="button" style="max-width:96px;margin-top:0;" onclick="addPoToListFromInput()">+ Добавить</button>
+            </div>
           </div>
         </div>
+
+        <div id="selectedPoChips" class="multi-tags"></div>
+        <div class="hint">Первый номер в списке считается основным PO/TO паллета, остальные сохраняются вместе с ним (и в комментарии/списке).</div>
+
+        <div class="ocr-box">
+          <div class="row" style="align-items:center;">
+            <b style="font-size:13px;">📷 Распознать PO / TO с фото этикетки или авто</b>
+            <span id="ocrStatus" class="badge">OCR готов</span>
+          </div>
+          <div class="hint">Сфотографируйте накладную, стикер или борт/документ авто — номера PO/TO и авто подставятся сами.</div>
+          <input id="ocrPhotoInput" type="file" accept="image/*" capture="environment" onchange="handleOcrPhoto(this)" />
+          <div id="ocrCandidates" class="multi-tags"></div>
+        </div>
+
+        <label>Авто / номер машины (необязательно)</label>
+        <input id="wizVehicle" placeholder="Например: Е296ОТ161 или У070РА161" oninput="this.value = this.value.toUpperCase()" />
+
         <label>Дата поставки</label>
         <input id="wizDate" type="date" />
 
@@ -611,6 +666,8 @@
   let currentRawBarcode = '';
   let searchPhotoFilter = 'all';
   let selectedCrossdockKeys = new Set();
+  let selectedPoList = [];
+  let currentVehicle = '';
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -822,7 +879,13 @@
     document.getElementById('photoPreview').classList.add('hidden');
     document.getElementById('photoInput').value = '';
     document.getElementById('wizNumber').value = '';
+    document.getElementById('wizVehicle').value = '';
     document.getElementById('wizComment').value = '';
+    document.getElementById('ocrCandidates').innerHTML = '';
+    document.getElementById('ocrStatus').textContent = 'OCR готов';
+    selectedPoList = [];
+    currentVehicle = '';
+    renderPoChips();
     document.getElementById('barcodeNotice').classList.add('hidden');
     selectedCrossdockKeys.clear();
     updateXdockCounters();
@@ -874,8 +937,12 @@
     if (latest && latest.status !== RELEASE_STATUS) {
       document.getElementById('passQrTitle').textContent = qrId;
       document.getElementById('passStatusBadge').textContent = latest.status || 'В работе';
+      const poListText = (Array.isArray(latest.poList) && latest.poList.length)
+        ? latest.poList.join(', ')
+        : formatPoToDisplay(latest.type, latest.number);
       document.getElementById('passDetails').innerHTML = `
-        <b>PO/TO:</b> ${escapeHtml(formatPoToDisplay(latest.type, latest.number))}<br>
+        <b>PO/TO:</b> ${escapeHtml(poListText)}<br>
+        ${latest.vehicle ? `<b>Авто:</b> ${escapeHtml(latest.vehicle)}<br>` : ''}
         <b>Место:</b> ${escapeHtml(latest.zone || 'Зона C')}${latest.gate ? ' • Ворота ' + escapeHtml(latest.gate) : ''}<br>
         <b>Дата поставки:</b> ${escapeHtml(latest.deliveryDate || '—')}<br>
         <b>Скан:</b> ${escapeHtml(latest.timestamp || '—')} (${escapeHtml(latest.employee || '—')})
@@ -955,9 +1022,9 @@
           if (parsed) {
             currentRawBarcode = '';
             notice.classList.add('hidden');
-            document.getElementById('wizNumber').value = parsed;
+            addPoToList(parsed);
             document.getElementById('wizType').value = parsed.startsWith('TO') ? 'TO' : 'PO';
-            showToast('Считана поставка: ' + parsed);
+            showToast('Добавлена поставка: ' + parsed);
           } else {
             currentRawBarcode = raw;
             const compact = cleanCodeNoSpace(raw);
@@ -988,16 +1055,17 @@
     const p = state.plans[Number(idx)];
     if (!p) return;
     const num = cleanCodeNoSpace(p.number);
-    document.getElementById('wizNumber').value = num;
+    addPoToList(num);
     document.getElementById('wizType').value = p.type || (num.startsWith('TO') ? 'TO' : 'PO');
     if (p.date) document.getElementById('wizDate').value = p.date;
   }
 
   function goStep4() {
     stopPoScanner();
-    const num = cleanCodeNoSpace(document.getElementById('wizNumber').value);
-    if (!num) return showToast('Укажите номер PO или TO');
-    document.getElementById('wizNumber').value = num;
+    const inpNum = cleanCodeNoSpace(document.getElementById('wizNumber').value);
+    if (inpNum) addPoToList(inpNum);
+    if (!selectedPoList.length) return showToast('Добавьте хотя бы один номер PO или TO');
+    document.getElementById('wizNumber').value = '';
     hideAllScanCards();
     document.getElementById('step4Card').classList.remove('hidden');
     setStepHighlight(4);
@@ -1011,9 +1079,19 @@
 
   async function savePalletRecord() {
     if (!selectedGate) return showToast('Выберите ворота (28, 27, 26, 23 или 22)');
-    const num = cleanCodeNoSpace(document.getElementById('wizNumber').value);
+    const inpNum = cleanCodeNoSpace(document.getElementById('wizNumber').value);
+    if (inpNum) addPoToList(inpNum);
+    const poList = selectedPoList.length ? [...selectedPoList] : [];
+    const num = poList[0] || '';
+    const vehicle = cleanCodeNoSpace(document.getElementById('wizVehicle').value);
     const selectedXdock = getSelectedCrossdockItems();
     const commentParts = [document.getElementById('wizComment').value.trim()];
+    if (poList.length > 1) {
+      commentParts.push('Все PO/TO: ' + poList.join(', '));
+    }
+    if (vehicle) {
+      commentParts.push('Авто: ' + vehicle);
+    }
     if (selectedXdock.length) {
       commentParts.push('Кроссдок: ' + selectedXdock.map(x => `${x.number} (${x.kind})`).join(', '));
     }
@@ -1024,6 +1102,8 @@
       qr: currentQr,
       type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
       number: num,
+      poList: poList,
+      vehicle: vehicle,
       deliveryDate: document.getElementById('wizDate').value,
       zone: document.getElementById('wizZone').value || 'Зона C',
       gate: selectedGate,
@@ -1331,6 +1411,99 @@
     switchTab('scanView', document.querySelector('#bottomTabs button'));
     goStep3();
     showToast(`Выбрано кроссдок-TO: ${sel.length}`);
+  }
+
+
+  function addPoToList(rawCode) {
+    const clean = cleanCodeNoSpace(rawCode);
+    if (!clean) return;
+    const parts = clean.split(/[,;\s]+/).filter(Boolean);
+    let added = false;
+    parts.forEach(p => {
+      const norm = normalizePoToCode(p) || p;
+      if (!selectedPoList.includes(norm)) {
+        selectedPoList.push(norm);
+        added = true;
+      }
+    });
+    if (added) renderPoChips();
+  }
+
+  function addPoToListFromInput() {
+    const inp = document.getElementById('wizNumber');
+    if (!inp || !inp.value.trim()) return;
+    addPoToList(inp.value);
+    inp.value = '';
+  }
+
+  function removePoFromList(code) {
+    selectedPoList = selectedPoList.filter(x => x !== code);
+    renderPoChips();
+  }
+
+  function renderPoChips() {
+    const box = document.getElementById('selectedPoChips');
+    if (!box) return;
+    if (!selectedPoList.length) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = selectedPoList.map((code, idx) => `
+      <span class="po-chip">
+        ${idx === 0 ? '★ ' : ''}${escapeHtml(code)}
+        <button type="button" onclick="removePoFromList('${escapeHtml(code)}')" aria-label="Удалить">×</button>
+      </span>
+    `).join('');
+  }
+
+  function extractCodesFromOcrText(text) {
+    const upper = String(text || '').toUpperCase().replace(/Ё/g, 'Е');
+    const poMatches = upper.match(/(?:PO|TO|РO|ТО)[\s\-]*\d{6,12}/g) || [];
+    const codes = [...new Set(poMatches.map(m => m.replace(/^РO/i, 'PO').replace(/^ТО/i, 'TO').replace(/[\s\-]+/g, '')))];
+
+    const plateMatches = upper.match(/[ABEKMHOPCTYXАВЕКМНОРСТУХ]\s*\d{3}\s*[ABEKMHOPCTYXАВЕКМНОРСТУХ]{2}\s*\d{2,3}/g) || [];
+    const vehicles = [...new Set(plateMatches.map(v => v.replace(/\s+/g, '')))];
+
+    return { codes, vehicles };
+  }
+
+  async function handleOcrPhoto(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById('ocrStatus');
+    const candBox = document.getElementById('ocrCandidates');
+    if (!window.Tesseract) {
+      showToast('OCR-библиотека не загрузилась (проверьте сеть)');
+      return;
+    }
+    try {
+      statusEl.textContent = 'Распознаю...';
+      candBox.innerHTML = '';
+      const result = await Tesseract.recognize(file, 'rus+eng');
+      const text = (result && result.data && result.data.text) ? result.data.text : '';
+      const { codes, vehicles } = extractCodesFromOcrText(text);
+
+      if (vehicles.length) {
+        currentVehicle = vehicles[0];
+        document.getElementById('wizVehicle').value = currentVehicle;
+        showToast('Авто распознано: ' + currentVehicle);
+      }
+
+      if (codes.length) {
+        codes.forEach(c => addPoToList(c));
+        candBox.innerHTML = codes.map(c =>
+          `<button type="button" class="chip-btn active" onclick="addPoToList('${escapeHtml(c)}')">+ ${escapeHtml(c)}</button>`
+        ).join('');
+        statusEl.textContent = `Найдено: ${codes.length}`;
+        showToast('Найдено PO/TO: ' + codes.join(', '));
+      } else {
+        statusEl.textContent = 'Не найдено';
+        showToast('PO/TO не распознаны — проверьте кадр или введите вручную');
+      }
+    } catch (e) {
+      statusEl.textContent = 'Ошибка OCR';
+      showToast('Ошибка распознавания фото');
+    }
   }
 
   function addQrTile(area, code, caption) {
