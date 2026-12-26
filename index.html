@@ -807,7 +807,7 @@
 <div id="photoGateModal" class="modal-backdrop hidden">
   <div class="modal-card">
     <h3 style="margin-bottom:6px;">Нужно фото по количеству</h3>
-    <div class="hint" style="margin-top:0;">Перед переходом на Шаг 3 укажите, сколько коробов или паллет на паллете — столько фотографий потребуется.</div>
+    <div class="hint" style="margin-top:0;">Перед переходом на Шаг 4 укажите, сколько коробов или паллет на паллете — столько фотографий потребуется.</div>
     <div class="row" style="margin-top:10px;">
       <div>
         <label>Единица учёта</label>
@@ -825,7 +825,7 @@
     <div class="row" style="margin-top:12px;">
       <button type="button" class="sec" onclick="closePhotoGateModal()">Отмена</button>
       <button type="button" onclick="takePhotoFromGateModal()">📷 Сделать фото</button>
-      <button type="button" class="ok" onclick="confirmPhotoGateAndGoStep3()">В Шаг 3 →</button>
+      <button type="button" class="ok" onclick="confirmPhotoGateAndGoStep4()">В Шаг 4 →</button>
     </div>
   </div>
 </div>
@@ -1282,7 +1282,7 @@
     if (inp) inp.click();
   }
 
-  function confirmPhotoGateAndGoStep3() {
+  function confirmPhotoGateAndGoStep4() {
     syncGateQtyInputs('qty');
     const need = Math.max(1, Number(document.getElementById('gateQtyInput')?.value || requiredPhotoCount || 1));
     if (photoList.length < need) {
@@ -1293,25 +1293,11 @@
     }
     closePhotoGateModal();
     hideAllScanCards();
-    document.getElementById('step3Card').classList.remove('hidden');
-    setStepHighlight(3);
+    document.getElementById('step4Card').classList.remove('hidden');
+    setStepHighlight(4);
   }
 
   function goStep3() {
-    const expected = getExpectedPhotoCount();
-    if (expected > 0 && photoList.length < expected) {
-      const banner = document.getElementById('photoReqBanner');
-      if (banner) {
-        banner.textContent = `Требуется фото: ${expected} шт (загружено ${photoList.length}). Укажите количество и сделайте недостающие кадры.`;
-        banner.classList.remove('hidden');
-      }
-      openPhotoGateModal(expected);
-      return;
-    }
-    if (!photoList.length) {
-      openPhotoGateModal(1);
-      return;
-    }
     const banner = document.getElementById('photoReqBanner');
     if (banner) banner.classList.add('hidden');
     hideAllScanCards();
@@ -1387,6 +1373,17 @@
     if (inpNum) addPoToList(inpNum);
     if (!selectedPoList.length) return showToast('Добавьте хотя бы один номер PO или TO');
     document.getElementById('wizNumber').value = '';
+
+    const expected = getExpectedPhotoCount();
+    if (expected > 0 && photoList.length < expected) {
+      openPhotoGateModal(expected);
+      return;
+    }
+    if (!photoList.length) {
+      openPhotoGateModal(1);
+      return;
+    }
+
     hideAllScanCards();
     document.getElementById('step4Card').classList.remove('hidden');
     setStepHighlight(4);
