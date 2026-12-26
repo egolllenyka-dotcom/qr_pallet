@@ -167,6 +167,95 @@
       padding: 10px 0;
       cursor: pointer;
     }
+    .nav-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      margin-bottom: 2px;
+    }
+    .tabs button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 2px;
+      font-size: 11px;
+    }
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .chip-btn {
+      width: auto;
+      margin: 0;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .chip-btn.active {
+      background: rgba(59,130,246,.22);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .search-thumb {
+      width: 68px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      flex: 0 0 68px;
+      background: var(--card-2);
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .xdock-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .xdock-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .xdock-item:last-child { border-bottom: none; }
+    .xdock-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      flex: 0 0 20px;
+    }
+    .xdock-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(245,158,11,.2);
+      color: #fde68a;
+    }
+    .xdock-tag.cortes {
+      background: rgba(16,185,129,.2);
+      color: #6ee7b7;
+    }
     .pallet-item:last-child { border-bottom: none; }
     .qr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
     .qr-tile {
@@ -294,6 +383,28 @@
         <label>Дата поставки</label>
         <input id="wizDate" type="date" />
 
+        <div class="card" style="background:var(--card-2);margin-top:10px;padding:10px;">
+          <div class="row" style="align-items:center;">
+            <b style="font-size:13px;">Кроссдок на паллете (926-КОР / 926-КОРТЕС)</b>
+            <span id="xdockSelectedCount" class="badge">Выбрано: 0</span>
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <div>
+              <label style="margin-top:0;">Дата прихода</label>
+              <input id="step3XdockDate" type="date" onchange="syncXdockDateFromStep3()" />
+            </div>
+            <div>
+              <label style="margin-top:0;">Вид поставки</label>
+              <select id="step3XdockKind" onchange="renderStep3CrossdockList()">
+                <option value="ALL">Все (КОР + КОРТЕС)</option>
+                <option value="926-КОР">926-КОР</option>
+                <option value="926-КОРТЕС">926-КОРТЕС</option>
+              </select>
+            </div>
+          </div>
+          <div id="step3XdockList" class="xdock-box"></div>
+        </div>
+
         <div id="barcodeNotice" class="warn-box hidden"></div>
 
         <div class="row" style="margin-top:10px;">
@@ -339,6 +450,89 @@
       <div id="activeList"></div>
     </section>
 
+    <!-- Поиск паллет (лупа + паллет) -->
+    <section id="searchView" class="hidden card">
+      <div class="row" style="align-items:center;">
+        <h3 style="margin:0;display:flex;align-items:center;gap:8px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="14" width="14" height="4" rx="1"/>
+            <path d="M4 18v2M14 18v2M4 14v-3h10v3"/>
+            <circle cx="17.5" cy="8.5" r="4.5"/>
+            <path d="m21 12 1.5 1.5"/>
+          </svg>
+          Поиск паллет
+        </h3>
+        <button class="sec" style="max-width:120px;margin:0;" onclick="clearSearchFilters()">Сброс</button>
+      </div>
+
+      <label>QR, номер PO/TO, сотрудник, дата или комментарий</label>
+      <input id="searchQuery" placeholder="PAL-0001, TO051495033, Приемщик..." oninput="renderSearchResults()" />
+
+      <div class="row" style="margin-top:6px;">
+        <div>
+          <label>Зона</label>
+          <select id="searchZone" onchange="renderSearchResults()"></select>
+        </div>
+        <div>
+          <label>Ворота</label>
+          <select id="searchGate" onchange="renderSearchResults()">
+            <option value="">Все ворота</option>
+            <option value="28">Ворота 28</option>
+            <option value="27">Ворота 27</option>
+            <option value="26">Ворота 26</option>
+            <option value="23">Ворота 23</option>
+            <option value="22">Ворота 22</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-chips" id="searchPhotoChips">
+        <button type="button" class="chip-btn active" data-photo="all" onclick="setPhotoFilter('all', this)">Все</button>
+        <button type="button" class="chip-btn" data-photo="with" onclick="setPhotoFilter('with', this)">Только с фото</button>
+        <button type="button" class="chip-btn" data-photo="without" onclick="setPhotoFilter('without', this)">Без фото</button>
+      </div>
+
+      <div id="searchCount" class="hint" style="margin-top:10px;">Найдено: 0</div>
+      <div id="searchResults"></div>
+    </section>
+
+    <!-- Кроссдок по датам (926-КОР и 926-КОРТЕС) -->
+    <section id="crossdockView" class="hidden card">
+      <div class="row" style="align-items:center;">
+        <h3 style="margin:0;">Кроссдок по датам</h3>
+        <button class="sec" style="max-width:120px;margin:0;" onclick="clearXdockSelection()">Снять выбор</button>
+      </div>
+      <div class="hint">Отметьте TO, которые лежат на паллете, затем нажмите «Привязать к текущему QR» (или сначала отсканируйте QR на вкладке «Скан»).</div>
+
+      <div class="row" style="margin-top:6px;">
+        <div>
+          <label>Дата прихода (GA926)</label>
+          <input id="xdockDate" type="date" onchange="renderCrossdockTab()" />
+        </div>
+        <div>
+          <label>Вид поставки</label>
+          <select id="xdockKind" onchange="renderCrossdockTab()">
+            <option value="ALL">Все (926-КОР + 926-КОРТЕС)</option>
+            <option value="926-КОР">926-КОР</option>
+            <option value="926-КОРТЕС">926-КОРТЕС</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-chips" style="margin-top:8px;">
+        <button type="button" class="chip-btn" onclick="setXdockDateOffset(-1)">Вчера</button>
+        <button type="button" class="chip-btn" onclick="setXdockDateOffset(0)">Сегодня</button>
+        <button type="button" class="chip-btn" onclick="setXdockDate('') ">Все даты</button>
+      </div>
+
+      <div id="xdockSummary" class="hint" style="margin-top:10px;">—</div>
+      <div id="xdockTabList" class="xdock-box" style="max-height:380px;"></div>
+
+      <button class="ok" style="margin-top:10px;" onclick="applySelectedXdockToWizard()">
+        ✅ Привязать выбранные TO (<span id="xdockBtnCount">0</span>) к паллету
+      </button>
+    </section>
+
     <!-- Вкладка 3: Печать QR с автодатой -->
     <section id="printView" class="hidden card">
       <div class="no-print">
@@ -362,6 +556,18 @@
 <nav id="bottomTabs" class="tabs hidden no-print">
   <button class="active" onclick="switchTab('scanView', this)">📷 Скан</button>
   <button onclick="switchTab('listView', this)">📋 В работе</button>
+  <button onclick="switchTab('crossdockView', this)">📦 Кроссдок</button>
+  <button onclick="switchTab('searchView', this)">
+    <span class="nav-icon" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="14" width="13" height="3.5" rx="0.8"/>
+        <path d="M4 17.5V20M13 17.5V20M4 14v-2.5h9V14"/>
+        <circle cx="17.5" cy="8.5" r="4"/>
+        <path d="m20.5 11.5 2 2"/>
+      </svg>
+    </span>
+    <span>Поиск</span>
+  </button>
   <button onclick="switchTab('printView', this)">🖨️ Печать QR</button>
   <button onclick="logout()">🚪 Выход</button>
 </nav>
@@ -390,6 +596,7 @@
     statuses: [...DEFAULT_STATUSES],
     employees: [...DEFAULT_EMPLOYEES],
     plans: [],
+    crossdock: [],
     activePallets: {},
     user: JSON.parse(localStorage.getItem('qr_user') || 'null'),
     queue: JSON.parse(localStorage.getItem('qr_queue') || '[]')
@@ -402,6 +609,8 @@
   let currentPhotoMime = 'image/jpeg';
   let selectedGate = '';
   let currentRawBarcode = '';
+  let searchPhotoFilter = 'all';
+  let selectedCrossdockKeys = new Set();
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -493,6 +702,7 @@
       if (data.statuses && data.statuses.length) state.statuses = data.statuses;
       if (data.employees && data.employees.length) state.employees = data.employees;
       if (data.plans) state.plans = data.plans;
+      if (data.crossdock && data.crossdock.length) state.crossdock = data.crossdock;
       if (data.activePallets) state.activePallets = data.activePallets;
       renderSelects();
       renderActiveList();
@@ -516,6 +726,13 @@
     ws.innerHTML = state.statuses.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
 
     filterPlanSelect();
+    const sz = document.getElementById('searchZone');
+    if (sz) {
+      const prevZone = sz.value;
+      sz.innerHTML = '<option value="">Все зоны</option>' +
+        state.zones.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join('');
+      if (prevZone) sz.value = prevZone;
+    }
   }
 
   function filterPlanSelect() {
@@ -567,10 +784,18 @@
   function switchTab(id, btn) {
     stopPalletScanner();
     stopPoScanner();
-    ['scanView', 'listView', 'printView'].forEach(v => document.getElementById(v).classList.add('hidden'));
+    ['scanView', 'listView', 'searchView', 'crossdockView', 'printView'].forEach(v => document.getElementById(v).classList.add('hidden'));
     document.getElementById(id).classList.remove('hidden');
     document.querySelectorAll('#bottomTabs button').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
+    if (id === 'searchView') {
+      renderSelects();
+      renderSearchResults();
+    }
+    if (id === 'crossdockView') {
+      initXdockDefaults();
+      renderCrossdockTab();
+    }
   }
 
   function setStepHighlight(num) {
@@ -599,6 +824,8 @@
     document.getElementById('wizNumber').value = '';
     document.getElementById('wizComment').value = '';
     document.getElementById('barcodeNotice').classList.add('hidden');
+    selectedCrossdockKeys.clear();
+    updateXdockCounters();
     document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('active'));
     hideAllScanCards();
     document.getElementById('step1Card').classList.remove('hidden');
@@ -701,6 +928,10 @@
     hideAllScanCards();
     document.getElementById('step3Card').classList.remove('hidden');
     setStepHighlight(3);
+    const wizDate = document.getElementById('wizDate').value;
+    const d3 = document.getElementById('step3XdockDate');
+    if (d3 && !d3.value) d3.value = wizDate || toIsoDateOffset(-1);
+    renderStep3CrossdockList();
   }
 
   async function startPoScanner() {
@@ -781,7 +1012,11 @@
   async function savePalletRecord() {
     if (!selectedGate) return showToast('Выберите ворота (28, 27, 26, 23 или 22)');
     const num = cleanCodeNoSpace(document.getElementById('wizNumber').value);
+    const selectedXdock = getSelectedCrossdockItems();
     const commentParts = [document.getElementById('wizComment').value.trim()];
+    if (selectedXdock.length) {
+      commentParts.push('Кроссдок: ' + selectedXdock.map(x => `${x.number} (${x.kind})`).join(', '));
+    }
     if (currentRawBarcode) commentParts.push('ШК короба: ' + currentRawBarcode);
 
     const rec = {
@@ -795,6 +1030,7 @@
       status: document.getElementById('wizStatus').value,
       employee: state.user ? state.user.name : '',
       comment: commentParts.filter(Boolean).join(' | '),
+      crossdockItems: selectedXdock,
       rawBarcode: currentRawBarcode,
       photoBase64: currentPhotoBase64,
       photoMime: currentPhotoMime
@@ -861,6 +1097,236 @@
         </div>
       </div>
     `).join('');
+    renderSearchResults();
+  }
+
+  function setPhotoFilter(mode, btn) {
+    searchPhotoFilter = mode;
+    document.querySelectorAll('#searchPhotoChips .chip-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderSearchResults();
+  }
+
+  function clearSearchFilters() {
+    document.getElementById('searchQuery').value = '';
+    document.getElementById('searchZone').value = '';
+    document.getElementById('searchGate').value = '';
+    searchPhotoFilter = 'all';
+    document.querySelectorAll('#searchPhotoChips .chip-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.photo === 'all');
+    });
+    renderSearchResults();
+  }
+
+  function renderSearchResults() {
+    const box = document.getElementById('searchResults');
+    const countEl = document.getElementById('searchCount');
+    if (!box || !countEl) return;
+
+    const q = cleanCodeNoSpace(document.getElementById('searchQuery')?.value || '').toLowerCase();
+    const rawQ = (document.getElementById('searchQuery')?.value || '').trim().toLowerCase();
+    const zone = document.getElementById('searchZone')?.value || '';
+    const gate = document.getElementById('searchGate')?.value || '';
+
+    const items = Object.values(state.activePallets).filter(p => {
+      if (zone && (p.zone || 'Зона C') !== zone) return false;
+      if (gate && String(p.gate || '') !== gate) return false;
+
+      const hasPhoto = Boolean((p.photoUrl && String(p.photoUrl).trim()) || (p.photoBase64 && String(p.photoBase64).trim()));
+      if (searchPhotoFilter === 'with' && !hasPhoto) return false;
+      if (searchPhotoFilter === 'without' && hasPhoto) return false;
+
+      if (rawQ) {
+        const hay = `${p.qr || ''} ${p.type || ''} ${p.number || ''} ${p.zone || ''} ${p.gate || ''} ${p.status || ''} ${p.employee || ''} ${p.deliveryDate || ''} ${p.comment || ''}`.toLowerCase();
+        const hayCompact = hay.replace(/\s+/g, '');
+        if (!hay.includes(rawQ) && !(q && hayCompact.includes(q))) return false;
+      }
+      return true;
+    });
+
+    countEl.textContent = `Найдено: ${items.length}`;
+    if (!items.length) {
+      box.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:12px 0;">По заданным параметрам паллеты не найдены</div>';
+      return;
+    }
+
+    box.innerHTML = items.map(p => {
+      const thumb = toDirectPhotoUrl(p.photoUrl) || (p.photoBase64 ? (p.photoBase64.startsWith('data:') ? p.photoBase64 : `data:image/jpeg;base64,${p.photoBase64}`) : '');
+      const imgHtml = thumb
+        ? `<img class="search-thumb" src="${escapeHtml(thumb)}" alt="Фото ${escapeHtml(p.qr)}" onerror="this.style.display='none'" />`
+        : `<div class="search-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;">Нет фото</div>`;
+      return `
+        <div class="pallet-item search-row" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); openQr('${escapeHtml(p.qr)}')">
+          ${imgHtml}
+          <div style="flex:1;min-width:0;">
+            <b>${escapeHtml(p.qr)}</b> • <span class="badge">${escapeHtml(p.status || 'В работе')}</span>
+            <div style="font-size:13px;margin-top:3px;">${escapeHtml(formatPoToDisplay(p.type, p.number))}</div>
+            <div style="font-size:12px;color:var(--muted);">
+              ${escapeHtml(p.zone || 'Зона C')}${p.gate ? ' • Ворота ' + escapeHtml(p.gate) : ''}${p.employee ? ' • ' + escapeHtml(p.employee) : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+
+  function toIsoDateOffset(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function normalizeIsoDate(raw) {
+    const s = String(raw || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  }
+
+  function normalizeDeliveryKind(raw) {
+    const s = String(raw || '').toUpperCase().replace(/\s+/g, '');
+    if (s.includes('КОРТЕС') || s.includes('CORTES')) return '926-КОРТЕС';
+    if (s.includes('КОР') || s.includes('926')) return '926-КОР';
+    return '';
+  }
+
+  function getCrossdockSource() {
+    const fromApi = Array.isArray(state.crossdock) ? state.crossdock : [];
+    const fromPlans = (state.plans || [])
+      .map(p => ({
+        date: normalizeIsoDate(p.date),
+        number: cleanCodeNoSpace(p.number),
+        kind: normalizeDeliveryKind(p.deliveryKind || p.kind || p.supplier || p.type),
+        supplier: p.supplier || ''
+      }))
+      .filter(x => x.number && (x.kind === '926-КОР' || x.kind === '926-КОРТЕС'));
+    const combined = [...fromApi, ...fromPlans];
+    const seen = new Set();
+    return combined.filter(item => {
+      const k = `${item.date}|${item.number}|${item.kind}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  function initXdockDefaults() {
+    const d = document.getElementById('xdockDate');
+    if (d && !d.value) d.value = toIsoDateOffset(-1);
+  }
+
+  function setXdockDate(iso) {
+    const d = document.getElementById('xdockDate');
+    if (d) d.value = iso;
+    renderCrossdockTab();
+  }
+
+  function setXdockDateOffset(offset) {
+    setXdockDate(toIsoDateOffset(offset));
+  }
+
+  function syncXdockDateFromStep3() {
+    const d3 = document.getElementById('step3XdockDate').value;
+    document.getElementById('wizDate').value = d3;
+    renderStep3CrossdockList();
+  }
+
+  function toggleCrossdockKey(key, checked) {
+    if (checked) selectedCrossdockKeys.add(key);
+    else selectedCrossdockKeys.delete(key);
+    updateXdockCounters();
+    const first = getSelectedCrossdockItems()[0];
+    if (first && !document.getElementById('wizNumber').value.trim()) {
+      document.getElementById('wizNumber').value = first.number;
+      document.getElementById('wizType').value = first.number.startsWith('TO') ? 'TO' : 'PO';
+    }
+  }
+
+  function clearXdockSelection() {
+    selectedCrossdockKeys.clear();
+    updateXdockCounters();
+    renderCrossdockTab();
+    renderStep3CrossdockList();
+  }
+
+  function getSelectedCrossdockItems() {
+    const all = getCrossdockSource();
+    return all.filter(item => selectedCrossdockKeys.has(`${item.date}|${item.number}|${item.kind}`));
+  }
+
+  function updateXdockCounters() {
+    const cnt = selectedCrossdockKeys.size;
+    const el1 = document.getElementById('xdockSelectedCount');
+    const el2 = document.getElementById('xdockBtnCount');
+    if (el1) el1.textContent = `Выбрано: ${cnt}`;
+    if (el2) el2.textContent = String(cnt);
+  }
+
+  function renderXdockListInto(container, dateFilter, kindFilter) {
+    if (!container) return;
+    const items = getCrossdockSource().filter(item => {
+      if (dateFilter && item.date !== dateFilter) return false;
+      if (kindFilter && kindFilter !== 'ALL' && item.kind !== kindFilter) return false;
+      return true;
+    });
+
+    if (!items.length) {
+      container.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px;">Нет кроссдок-поставок (926-КОР / 926-КОРТЕС) за выбранную дату</div>';
+      return items;
+    }
+
+    container.innerHTML = items.map(item => {
+      const key = `${item.date}|${item.number}|${item.kind}`;
+      const checked = selectedCrossdockKeys.has(key) ? 'checked' : '';
+      const tagClass = item.kind === '926-КОРТЕС' ? 'xdock-tag cortes' : 'xdock-tag';
+      return `
+        <label class="xdock-item">
+          <input type="checkbox" ${checked} onchange="toggleCrossdockKey('${escapeHtml(key)}', this.checked)" />
+          <div style="flex:1;min-width:0;">
+            <b>${escapeHtml(item.number)}</b> <span class="${tagClass}">${escapeHtml(item.kind)}</span>
+            <div style="font-size:12px;color:var(--muted);">${escapeHtml(item.date || '—')} • ${escapeHtml(item.supplier || 'GA926')}</div>
+          </div>
+        </label>
+      `;
+    }).join('');
+    return items;
+  }
+
+  function renderCrossdockTab() {
+    const dateFilter = document.getElementById('xdockDate')?.value || '';
+    const kindFilter = document.getElementById('xdockKind')?.value || 'ALL';
+    const items = renderXdockListInto(document.getElementById('xdockTabList'), dateFilter, kindFilter) || [];
+    const kor = items.filter(x => x.kind === '926-КОР').length;
+    const cortes = items.filter(x => x.kind === '926-КОРТЕС').length;
+    const sumEl = document.getElementById('xdockSummary');
+    if (sumEl) {
+      sumEl.textContent = `Найдено TO: ${items.length} (926-КОР: ${kor}, 926-КОРТЕС: ${cortes}) • Выбрано на паллет: ${selectedCrossdockKeys.size}`;
+    }
+    updateXdockCounters();
+  }
+
+  function renderStep3CrossdockList() {
+    const dateFilter = document.getElementById('step3XdockDate')?.value || '';
+    const kindFilter = document.getElementById('step3XdockKind')?.value || 'ALL';
+    renderXdockListInto(document.getElementById('step3XdockList'), dateFilter, kindFilter);
+    updateXdockCounters();
+  }
+
+  function applySelectedXdockToWizard() {
+    const sel = getSelectedCrossdockItems();
+    if (!sel.length) return showToast('Отметьте хотя бы один TO');
+    if (!currentQr) {
+      switchTab('scanView', document.querySelector('#bottomTabs button'));
+      resetToStep1();
+      return showToast('Сначала отсканируйте QR паллета (Шаг 1)');
+    }
+    document.getElementById('wizNumber').value = sel[0].number;
+    document.getElementById('wizType').value = sel[0].number.startsWith('TO') ? 'TO' : 'PO';
+    if (sel[0].date) document.getElementById('wizDate').value = sel[0].date;
+    switchTab('scanView', document.querySelector('#bottomTabs button'));
+    goStep3();
+    showToast(`Выбрано кроссдок-TO: ${sel.length}`);
   }
 
   function addQrTile(area, code, caption) {
