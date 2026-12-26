@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Склад — QR-трекер паллет</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --accent:#3b82f6; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding-bottom:72px; }
+    header { position:sticky; top:0; z-index:20; background:#0b1220; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; }
+    header h1 { margin:0; font-size:16px; }
+    .badge { font-size:12px; padding:4px 8px; border-radius:999px; font-weight:600; }
+    .b-ok { background:#14532d; color:#86efac; }
+    .b-warn { background:#78350f; color:#fde68a; cursor:pointer; }
+    .b-err { background:#7f1d1d; color:#fecaca; }
+    main { max-width:540px; margin:0 auto; padding:14px; }
+    .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:14px; border:1px solid #334155; }
+    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+    input, select, button { width:100%; padding:11px 12px; border-radius:10px; border:1px solid #475569; background:#0f172a; color:var(--text); font-size:15px; }
+    button { background:var(--accent); border:none; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:#334155; }
+    button.ok { background:var(--ok); color:#052e16; }
+    button.err { background:var(--err); }
+    button.warn { background:var(--warn); color:#451a03; }
+    .row { display:flex; gap:8px; }
+    .row > * { flex:1; }
+    .zones-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+    .zones-grid button { margin-top:0; font-size:13px; padding:10px 8px; background:#334155; }
+    .zones-grid button.active { background:var(--accent); }
+    #reader { width:100%; border-radius:12px; overflow:hidden; background:#000; min-height:220px; }
+    .tabs { position:fixed; bottom:0; left:0; right:0; background:#0b1220; border-top:1px solid #334155; display:flex; z-index:30; }
+    .tabs button { margin:0; border-radius:0; background:transparent; color:var(--muted); padding:14px 6px; font-size:13px; }
+    .tabs button.active { color:var(--text); border-top:2px solid var(--accent); }
+    .hidden { display:none !important; }
+    .pill { display:inline-block; padding:3px 8px; border-radius:6px; background:#334155; font-size:12px; margin-right:6px; }
+    .toast { position:fixed; top:60px; left:50%; transform:translateX(-50%); background:#0284c7; color:#fff; padding:10px 16px; border-radius:10px; z-index:50; font-size:14px; box-shadow:0 6px 20px rgba(0,0,0,.4); }
+    #printArea { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:14px; }
+    .qr-tile { background:#fff; color:#000; border:1px dashed #94a3b8; border-radius:8px; padding:10px; text-align:center; page-break-inside:avoid; }
+    .qr-tile .qr-box { display:flex; justify-content:center; margin:6px 0; }
+    .qr-tile .qr-code-txt { font-weight:800; font-size:16px; }
+    .qr-tile .qr-sub { font-size:11px; color:#334155; margin-top:4px; border-top:1px solid #cbd5e1; padding-top:4px; }
+    @media print {
+      body { background:#fff; padding:0; }
+      header, .tabs, .no-print { display:none !important; }
+      main { max-width:100%; padding:0; }
+      #printArea { grid-template-columns:repeat(3, 1fr); gap:10px; }
+    }
+  </style>
+</head>
+<body>
+<header class="no-print">
+  <div>
+    <h1>📦 QR-паллеты</h1>
+    <div id="userLabel" style="font-size:12px;color:var(--muted)">Не авторизован</div>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <span id="queueBadge" class="badge b-warn hidden" onclick="syncQueue()">Очередь: 0</span>
+    <span id="netBadge" class="badge b-ok">Онлайн</span>
+  </div>
+</header>
+<div id="toast" class="toast hidden"></div>
+<main>
+  <section id="loginView" class="card no-print">
+    <h3 style="margin-top:0">Вход сотрудника</h3>
+    <label>Выберите ФИО</label>
+    <select id="empSelect"></select>
+    <label>PIN-код (4 цифры)</label>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="Например: 1111" />
+    <button onclick="doLogin()">Войти в смену</button>
+    <button class="sec" onclick="loadServerData(true)">Обновить справочники</button>
+  </section>
+  <section id="scanView" class="hidden no-print">
+    <div class="card">
+      <div id="reader"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnStartScan" onclick="startCamera('pallet')">📷 Сканировать QR</button>
+        <button id="btnStopScan" class="sec hidden" onclick="stopCamera()">Стоп</button>
+      </div>
+      <label>Или введите QR паллета вручную</label>
+      <div class="row">
+        <input id="manualQr" placeholder="PAL-0001" />
+        <button style="max-width:110px;margin-top:0" onclick="handleQrCode(document.getElementById('manualQr').value)">Открыть</button>
+      </div>
+    </div>
+    <div id="newPalletCard" class="card hidden">
+      <h3 style="margin:0 0 6px">Новый паллет: <span id="newQrTitle" class="pill"></span></h3>
+      <label>Выбрать из плана на сегодня (защита от опечаток)</label>
+      <select id="planSelect" onchange="applyPlan()"></select>
+      <div class="row">
+        <div>
+          <label>Тип</label>
+          <select id="newType"><option value="ПВ">ПВ</option><option value="ТО">ТО</option></select>
+        </div>
+        <div style="flex:2">
+          <label>Номер ПВ / ТО</label>
+          <input id="newNumber" placeholder="ПВ-45012" />
+        </div>
+      </div>
+      <button class="sec" onclick="startCamera('doc')">📄 Сканировать штрих-код с накладной</button>
+      <label>Дата поставки</label>
+      <input id="newDate" type="date" />
+      <label>Начальная зона</label>
+      <select id="newZone"></select>
+      <label>Статус</label>
+      <select id="newStatus"></select>
+      <button class="ok" onclick="saveNewPallet()">✅ Зарегистрировать паллет</button>
+      <button class="sec" onclick="closeCards()">Отмена</button>
+    </div>
+    <div id="activePalletCard" class="card hidden">
+      <h3 style="margin:0 0 8px">Паллет <span id="actQrTitle" class="pill"></span></h3>
+      <div id="actInfo" style="font-size:14px;line-height:1.5;margin-bottom:10px"></div>
+      <button class="warn" onclick="startCamera('zone')">📍 Сканировать QR новой зоны</button>
+      <label>Или нажмите новую зону вручную:</label>
+      <div id="zonesButtons" class="zones-grid"></div>
+      <label>Статус при перемещении</label>
+      <select id="moveStatus"></select>
+      <button class="err" style="margin-top:16px" onclick="releasePallet()">🚚 Отгружен / Освободить QR</button>
+      <button class="sec" onclick="closeCards()">Закрыть</button>
+    </div>
+  </section>
+  <section id="listView" class="hidden no-print">
+    <div class="card">
+      <div class="row" style="align-items:center;margin-bottom:8px">
+        <h3 style="margin:0">Активные паллеты</h3>
+        <button class="sec" style="max-width:120px;margin:0;padding:8px" onclick="loadServerData(true)">🔄 Обновить</button>
+      </div>
+      <input id="searchInput" placeholder="Поиск по QR, ПВ/ТО или зоне..." oninput="renderList()" />
+      <div id="palletsList" style="margin-top:10px"></div>
+    </div>
+  </section>
+  <section id="printView" class="hidden">
+    <div class="card no-print">
+      <h3 style="margin-top:0">Генератор QR-этикеток (А4)</h3>
+      <div class="row">
+        <div>
+          <label>Префикс</label>
+          <input id="qrPrefix" value="PAL-" />
+        </div>
+        <div>
+          <label>С номера</label>
+          <input id="qrFrom" type="number" value="1" />
+        </div>
+        <div>
+          <label>Кол-во</label>
+          <input id="qrCount" type="number" value="12" />
+        </div>
+      </div>
+      <div class="row">
+        <button onclick="generatePalletQRs()">Сделать QR паллет</button>
+        <button class="sec" onclick="generateZoneQRs()">Сделать QR зон</button>
+      </div>
+      <button class="ok" onclick="window.print()">🖨️ Печать / Сохранить PDF</button>
+    </div>
+    <div id="printArea"></div>
+  </section>
+</main>
+<nav id="bottomTabs" class="tabs hidden no-print">
+  <button class="active" onclick="switchTab('scanView', this)">📷 Скан</button>
+  <button onclick="switchTab('listView', this)">📋 В работе</button>
+  <button onclick="switchTab('printView', this)">🖨️ Печать QR</button>
+  <button onclick="logout()">🚪 Выход</button>
+</nav>
+<script>
+  const API_URL = 'AKfycbwaTIsYDSm_R7DgmKBPlCmJm9f0Z9FESNdzEruRdEy8U-0CAuVqaJgm_p22ZV86cPiy';
+  const RELEASE_STATUS = 'Отгружен / Освободить QR';
+  let state = {
+    zones: [], statuses: [], employees: [], plans: [], activePallets: {},
+    user: JSON.parse(localStorage.getItem('qr_user') || 'null'),
+    queue: JSON.parse(localStorage.getItem('qr_queue') || '[]')
+  };
+  let html5Qr = null;
+  let scanMode = 'pallet';
+  let currentQr = '';
+  function showToast(msg, ms = 2600) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), ms);
+  }
+  function updateNetworkUI() {
+    const nb = document.getElementById('netBadge');
+    const online = navigator.onLine;
+    nb.textContent = online ? 'Онлайн' : 'Офлайн';
+    nb.className = 'badge ' + (online ? 'b-ok' : 'b-err');
+    const qb = document.getElementById('queueBadge');
+    if (state.queue.length > 0) {
+      qb.textContent = 'Очередь: ' + state.queue.length;
+      qb.classList.remove('hidden');
+    } else {
+      qb.classList.add('hidden');
+    }
+  }
+  async function loadServerData(notify = false) {
+    const cached = localStorage.getItem('qr_cache');
+    if (cached) Object.assign(state, JSON.parse(cached));
+    populateRefs();
+    if (!navigator.onLine || API_URL.includes('ВСТАВЬТЕ')) return;
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      state.zones = data.zones || [];
+      state.statuses = data.statuses || [];
+      state.employees = data.employees || [];
+      state.plans = data.plans || [];
+      state.activePallets = data.activePallets || {};
+      localStorage.setItem('qr_cache', JSON.stringify({
+        zones: state.zones, statuses: state.statuses, employees: state.employees,
+        plans: state.plans, activePallets: state.activePallets
+      }));
+      populateRefs();
+      renderList();
+      if (notify) showToast('Данные обновлены');
+    } catch (e) {
+      if (notify) showToast('Нет связи с таблицей (работаем из кеша)');
+    }
+  }
+  function populateRefs() {
+    const empSel = document.getElementById('empSelect');
+    empSel.innerHTML = state.employees.map(e => `<option value="${e.name}">${e.name} (${e.role})</option>`).join('');
+    const zSel = document.getElementById('newZone');
+    zSel.innerHTML = state.zones.map(z => `<option value="${z.name}">${z.name}</option>`).join('');
+    const stOpts = state.statuses.filter(s => s !== RELEASE_STATUS).map(s => `<option value="${s}">${s}</option>`).join('');
+    document.getElementById('newStatus').innerHTML = stOpts;
+    document.getElementById('moveStatus').innerHTML = stOpts;
+    const pSel = document.getElementById('planSelect');
+    pSel.innerHTML = '<option value="">— Ввести вручную или сканировать —</option>' +
+      state.plans.map((p, i) => `<option value="${i}">${p.date} | ${p.number} (${p.dest})</option>`).join('');
+  }
+  function doLogin() {
+    const name = document.getElementById('empSelect').value;
+    const pin = document.getElementById('pinInput').value.trim();
+    const emp = state.employees.find(e => e.name === name && String(e.pin) === pin);
+    if (!emp) return showToast('Неверный PIN-код');
+    state.user = emp;
+    localStorage.setItem('qr_user', JSON.stringify(emp));
+    enterApp();
+  }
+  function enterApp() {
+    document.getElementById('userLabel').textContent = `${state.user.name} (${state.user.role})`;
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('scanView').classList.remove('hidden');
+    document.getElementById('bottomTabs').classList.remove('hidden');
+    renderList();
+  }
+  function logout() {
+    stopCamera();
+    localStorage.removeItem('qr_user');
+    state.user = null;
+    location.reload();
+  }
+  function switchTab(id, btn) {
+    stopCamera();
+    ['scanView', 'listView', 'printView'].forEach(v => document.getElementById(v).classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+    document.querySelectorAll('#bottomTabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (id === 'listView') renderList();
+  }
+  async function startCamera(mode) {
+    scanMode = mode;
+    await stopCamera();
+    html5Qr = new Html5Qrcode('reader');
+    document.getElementById('btnStopScan').classList.remove('hidden');
+    try {
+      await html5Qr.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 240, height: 180 } },
+        (decodedText) => {
+          stopCamera();
+          onScanSuccess(decodedText.trim());
+        }
+      );
+    } catch (e) {
+      showToast('Не удалось открыть камеру: ' + e);
+    }
+  }
+  async function stopCamera() {
+    document.getElementById('btnStopScan').classList.add('hidden');
+    if (html5Qr) {
+      try { await html5Qr.stop(); } catch (_) {}
+      html5Qr = null;
+    }
+  }
+  function onScanSuccess(code) {
+    if (scanMode === 'doc') {
+      document.getElementById('newNumber').value = code;
+      showToast('Штрих-код считан: ' + code);
+      return;
+    }
+    if (scanMode === 'zone') {
+      const z = state.zones.find(x => x.code.toUpperCase() === code.toUpperCase());
+      if (!z) return showToast('Неизвестный QR зоны: ' + code);
+      movePalletToZone(z.name, 'Скан QR зоны');
+      return;
+    }
+    handleQrCode(code);
+  }
+  function handleQrCode(raw) {
+    const qr = (raw || '').trim().toUpperCase();
+    if (!qr) return;
+    currentQr = qr;
+    closeCards();
+    const existing = state.activePallets[qr];
+    if (existing) {
+      document.getElementById('actQrTitle').textContent = qr;
+      document.getElementById('actInfo').innerHTML =
+        `<b>${existing.type} ${existing.number}</b><br>` +
+        `Дата поставки: <b>${existing.deliveryDate}</b><br>` +
+        `Сейчас: <b>${existing.zone}</b> (${existing.status})`;
+      const zb = document.getElementById('zonesButtons');
+      zb.innerHTML = state.zones.map(z =>
+        `<button class="${z.name === existing.zone ? 'active' : ''}" onclick="movePalletToZone('${z.name}', 'Ручной выбор')">${z.name}</button>`
+      ).join('');
+      document.getElementById('activePalletCard').classList.remove('hidden');
+    } else {
+      document.getElementById('newQrTitle').textContent = qr;
+      document.getElementById('newDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('newNumber').value = '';
+      document.getElementById('planSelect').value = '';
+      document.getElementById('newPalletCard').classList.remove('hidden');
+    }
+  }
+  function applyPlan() {
+    const idx = document.getElementById('planSelect').value;
+    if (idx === '') return;
+    const p = state.plans[Number(idx)];
+    document.getElementById('newType').value = p.type;
+    document.getElementById('newNumber').value = p.number;
+    document.getElementById('newDate').value = p.date;
+  }
+  function closeCards() {
+    document.getElementById('newPalletCard').classList.add('hidden');
+    document.getElementById('activePalletCard').classList.add('hidden');
+  }
+  async function pushRecord(rec) {
+    if (rec.status === RELEASE_STATUS) {
+      delete state.activePallets[rec.qr];
+    } else {
+      state.activePallets[rec.qr] = { ...rec };
+    }
+    state.queue.push(rec);
+    localStorage.setItem('qr_queue', JSON.stringify(state.queue));
+    updateNetworkUI();
+    closeCards();
+    showToast('Сохранено: ' + rec.qr);
+    await syncQueue();
+  }
+  async function syncQueue() {
+    if (!navigator.onLine || state.queue.length === 0 || API_URL.includes('ВСТАВЬТЕ')) return;
+    const batch = [...state.queue];
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ records: batch })
+      });
+      state.queue = state.queue.slice(batch.length);
+      localStorage.setItem('qr_queue', JSON.stringify(state.queue));
+      updateNetworkUI();
+      showToast('Синхронизировано с таблицей (' + batch.length + ')');
+    } catch (e) {
+      showToast('Офлайн: данные ждут в очереди');
+    }
+  }
+  function saveNewPallet() {
+    const number = document.getElementById('newNumber').value.trim();
+    if (!number) return showToast('Укажите номер ПВ или ТО');
+    pushRecord({
+      timestamp: new Date().toISOString(),
+      qr: currentQr,
+      type: document.getElementById('newType').value,
+      number: number,
+      deliveryDate: document.getElementById('newDate').value,
+      zone: document.getElementById('newZone').value,
+      status: document.getElementById('newStatus').value,
+      employee: state.user.name,
+      comment: navigator.onLine ? 'Онлайн (регистрация)' : 'Офлайн-очередь (регистрация)'
+    });
+  }
+  function movePalletToZone(zoneName, source) {
+    const p = state.activePallets[currentQr];
+    if (!p) return;
+    pushRecord({
+      timestamp: new Date().toISOString(),
+      qr: currentQr,
+      type: p.type,
+      number: p.number,
+      deliveryDate: p.deliveryDate,
+      zone: zoneName,
+      status: document.getElementById('moveStatus').value,
+      employee: state.user.name,
+      comment: (navigator.onLine ? 'Онлайн: ' : 'Офлайн: ') + source
+    });
+  }
+  function releasePallet() {
+    const p = state.activePallets[currentQr];
+    if (!p) return;
+    if (!confirm(`Освободить QR ${currentQr} (${p.number})?`)) return;
+    pushRecord({
+      timestamp: new Date().toISOString(),
+      qr: currentQr,
+      type: p.type,
+      number: p.number,
+      deliveryDate: p.deliveryDate,
+      zone: 'Экспедиция / Отгрузка',
+      status: RELEASE_STATUS,
+      employee: state.user.name,
+      comment: 'QR освобожден'
+    });
+  }
+  function renderList() {
+    const q = (document.getElementById('searchInput').value || '').toLowerCase();
+    const today = new Date().toISOString().slice(0, 10);
+    const items = Object.values(state.activePallets)
+      .filter(p => `${p.qr} ${p.number} ${p.zone}`.toLowerCase().includes(q))
+      .sort((a, b) => (a.deliveryDate || '').localeCompare(b.deliveryDate || ''));
+    document.getElementById('palletsList').innerHTML = items.length ? items.map(p => {
+      const overdue = p.deliveryDate && p.deliveryDate < today;
+      return `<div class="card" style="padding:10px;border-color:${overdue ? 'var(--err)' : '#334155'}" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); handleQrCode('${p.qr}')">
+        <div style="display:flex;justify-content:space-between">
+          <b>${p.qr} — ${p.type} ${p.number}</b>
+          <span class="badge ${overdue ? 'b-err' : 'b-ok'}">${p.deliveryDate}</span>
+        </div>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px">${p.zone} • ${p.status}</div>
+      </div>`;
+    }).join('') : '<div style="color:var(--muted);text-align:center;padding:16px">Активных паллет нет</div>';
+  }
+  function generatePalletQRs() {
+    const prefix = document.getElementById('qrPrefix').value || 'PAL-';
+    const from = Number(document.getElementById('qrFrom').value || 1);
+    const count = Math.min(Number(document.getElementById('qrCount').value || 12), 60);
+    const area = document.getElementById('printArea');
+    area.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+      const code = prefix + String(from + i).padStart(4, '0');
+      addQrTile(area, code, 'Дата: ____.__.____  ПВ/ТО: ________');
+    }
+  }
+  function generateZoneQRs() {
+    const area = document.getElementById('printArea');
+    area.innerHTML = '';
+    state.zones.forEach(z => addQrTile(area, z.code, z.name));
+  }
+  function addQrTile(container, code, subtitle) {
+    const tile = document.createElement('div');
+    tile.className = 'qr-tile';
+    tile.innerHTML = `<div class="qr-code-txt">${code}</div><div class="qr-box"></div><div class="qr-sub">${subtitle}</div>`;
+    container.appendChild(tile);
+    new QRCode(tile.querySelector('.qr-box'), { text: code, width: 120, height: 120 });
+  }
+  window.addEventListener('online', () => { updateNetworkUI(); syncQueue(); });
+  window.addEventListener('offline', updateNetworkUI);
+  (async function init() {
+    updateNetworkUI();
+    await loadServerData(false);
+    if (state.user) enterApp();
+  })();
+</script>
+</body>
+</html>
