@@ -425,6 +425,14 @@
     return match ? match[0] : '';
   }
 
+  function formatPoToDisplay(type, number) {
+    const num = cleanCodeNoSpace(number);
+    const t = String(type || '').toUpperCase().trim();
+    if (!num) return '—';
+    if (num.startsWith('PO') || num.startsWith('TO')) return num;
+    return t ? `${t} ${num}` : num;
+  }
+
   function autoDetectType() {
     const inp = document.getElementById('wizNumber');
     const norm = cleanCodeNoSpace(inp.value);
@@ -434,6 +442,43 @@
 
   function cleanCodeNoSpace(val) {
     return String(val || '').toUpperCase().replace(/\s+/g, '').trim();
+  }
+
+  function toDirectPhotoUrl(url) {
+    const s = String(url || '').trim();
+    if (!s) return '';
+    if (s.startsWith('data:image/')) return s;
+    const m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    return m ? `https://lh3.googleusercontent.com/d/${m[1]}` : s;
+  }
+
+  function setPassportPhoto(latest) {
+    const img = document.getElementById('passPhoto');
+    const candidates = [
+      toDirectPhotoUrl(latest && latest.photoUrl),
+      latest && latest.photoUrl ? String(latest.photoUrl).replace('/view', '/preview') : '',
+      latest && latest.photoBase64
+        ? (latest.photoBase64.startsWith('data:') ? latest.photoBase64 : `data:image/jpeg;base64,${latest.photoBase64}`)
+        : ''
+    ].filter(Boolean);
+
+    if (!candidates.length) {
+      img.classList.add('hidden');
+      img.removeAttribute('src');
+      return;
+    }
+
+    let idx = 0;
+    img.onerror = () => {
+      idx += 1;
+      if (idx < candidates.length) {
+        img.src = candidates[idx];
+      } else {
+        img.classList.add('hidden');
+      }
+    };
+    img.classList.remove('hidden');
+    img.src = candidates[0];
   }
 
   async function loadRefs(showMsg) {
@@ -590,7 +635,12 @@
       if (navigator.onLine && !API_URL.includes('ВСТАВЬТЕ')) {
         const res = await fetch(`${API_URL}?action=passport&qr=${encodeURIComponent(qrId)}`);
         const data = await res.json();
-        if (data && data.latest) latest = data.latest;
+        if (data && data.latest) {
+          latest = {
+            ...data.latest,
+            photoBase64: (latest && latest.photoBase64) ? latest.photoBase64 : ''
+          };
+        }
       }
     } catch (e) {}
 
@@ -598,19 +648,13 @@
       document.getElementById('passQrTitle').textContent = qrId;
       document.getElementById('passStatusBadge').textContent = latest.status || 'В работе';
       document.getElementById('passDetails').innerHTML = `
-        <b>PO/TO:</b> ${escapeHtml(latest.type || '')} ${escapeHtml(latest.number || '—')}<br>
-        <b>Место:</b> ${escapeHtml(latest.zone || '—')}${latest.gate ? ' • Ворота ' + escapeHtml(latest.gate) : ''}<br>
+        <b>PO/TO:</b> ${escapeHtml(formatPoToDisplay(latest.type, latest.number))}<br>
+        <b>Место:</b> ${escapeHtml(latest.zone || 'Зона C')}${latest.gate ? ' • Ворота ' + escapeHtml(latest.gate) : ''}<br>
         <b>Дата поставки:</b> ${escapeHtml(latest.deliveryDate || '—')}<br>
         <b>Скан:</b> ${escapeHtml(latest.timestamp || '—')} (${escapeHtml(latest.employee || '—')})
         ${latest.comment ? `<br><b>Комментарий:</b> ${escapeHtml(latest.comment)}` : ''}
       `;
-      const img = document.getElementById('passPhoto');
-      if (latest.photoUrl) {
-        img.src = latest.photoUrl;
-        img.classList.remove('hidden');
-      } else {
-        img.classList.add('hidden');
-      }
+      setPassportPhoto(latest);
       document.getElementById('passportCard').classList.remove('hidden');
       setStepHighlight(1);
     } else {
@@ -689,7 +733,7 @@
             const byPlan = state.plans.find(p => cleanCodeNoSpace(p.number).includes(compact));
             if (byPlan) {
               notice.classList.add('hidden');
-              document.getElementById('wizNumber').value = byPlan.number;
+              document.getElementById('wizNumber').value = cleanCodeNoSpace(byPlan.number);
               document.getElementById('wizType').value = cleanCodeNoSpace(byPlan.number).startsWith('TO') ? 'TO' : 'PO';
               showToast('Найдено по коду: ' + byPlan.number);
             } else {
@@ -743,10 +787,10 @@
     const rec = {
       timestamp: new Date().toISOString(),
       qr: currentQr,
-      type: document.getElementById('wizType').value,
+      type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
       number: num,
       deliveryDate: document.getElementById('wizDate').value,
-      zone: document.getElementById('wizZone').value,
+      zone: document.getElementById('wizZone').value || 'Зона C',
       gate: selectedGate,
       status: document.getElementById('wizStatus').value,
       employee: state.user ? state.user.name : '',
@@ -811,9 +855,9 @@
     }
     box.innerHTML = items.map(p => `
       <div class="pallet-item" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); openQr('${escapeHtml(p.qr)}')">
-        <b>${escapeHtml(p.qr)}</b> • ${escapeHtml(p.type || '')} ${escapeHtml(p.number || '')}
+        <b>${escapeHtml(p.qr)}</b> • ${escapeHtml(formatPoToDisplay(p.type, p.number))}
         <div style="font-size:12px;color:var(--muted);">
-          ${escapeHtml(p.zone || '')}${p.gate ? ' • Ворота ' + escapeHtml(p.gate) : ''} • ${escapeHtml(p.status || '')}
+          ${escapeHtml(p.zone || 'Зона C')}${p.gate ? ' • Ворота ' + escapeHtml(p.gate) : ''} • ${escapeHtml(p.status || '')}
         </div>
       </div>
     `).join('');
