@@ -542,10 +542,49 @@
     }
     .qr-tile .qr-box { display: flex; justify-content: center; margin: 4px 0; }
     @media print {
-      body { background: #fff; padding: 0; }
+      body { background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; }
       .no-print { display: none !important; }
-      .card { border: none; background: #fff; padding: 0; margin: 0; box-shadow: none; }
-      .wrap { max-width: none; padding: 0; }
+      .card { border: none !important; background: #fff !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+      .wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+
+      /* Режим термоэтикетки: 1 QR = 1 этикетка */
+      body.print-thermal .qr-grid {
+        display: block !important;
+        margin: 0 !important;
+      }
+      body.print-thermal .qr-tile {
+        width: var(--label-w, 58mm) !important;
+        height: var(--label-h, 70mm) !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 2.5mm !important;
+        margin: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 1.5mm !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        overflow: hidden !important;
+      }
+      body.print-thermal .qr-tile:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      body.print-thermal .qr-tile .qr-box img,
+      body.print-thermal .qr-tile .qr-box canvas {
+        width: var(--label-qr, 40mm) !important;
+        height: var(--label-qr, 40mm) !important;
+      }
+      body.print-thermal .qr-tile b {
+        font-size: var(--label-font, 14pt) !important;
+        line-height: 1.1 !important;
+      }
+      body.print-thermal .qr-tile > div:last-child {
+        font-size: var(--label-cap-font, 9pt) !important;
+        line-height: 1.2 !important;
+      }
     }
   </style>
 </head>
@@ -568,7 +607,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v15</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v16</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -841,6 +880,25 @@
       <div class="no-print">
         <h3>Печать QR-кодов (А4)</h3>
         <div class="row">
+          <div>
+            <label>Формат печати</label>
+            <select id="printFormat" onchange="onPrintFormatChange()">
+              <option value="58x70" selected>Термоэтикетка 58×70 мм (как на фото)</option>
+              <option value="58x60">Термоэтикетка 58×60 мм</option>
+              <option value="58x40">Термоэтикетка 58×40 мм</option>
+              <option value="75x120">Термоэтикетка 75×120 мм</option>
+              <option value="100x70">Термоэтикетка 100×70 мм</option>
+              <option value="100x150">Термоэтикетка 100×150 мм</option>
+              <option value="custom">Свой размер (мм)</option>
+              <option value="a4">Лист А4 (сетка 3×N)</option>
+            </select>
+          </div>
+        </div>
+        <div id="customSizeRow" class="row hidden">
+          <div><label>Ширина (мм)</label><input id="labelW" type="number" value="58" min="20" max="210" oninput="applyPrintFormat()" /></div>
+          <div><label>Высота (мм)</label><input id="labelH" type="number" value="70" min="20" max="297" oninput="applyPrintFormat()" /></div>
+        </div>
+        <div class="row">
           <div><label>Префикс</label><input id="qrPrefix" value="PAL-" /></div>
           <div><label>С номера</label><input id="qrFrom" type="number" value="1" /></div>
           <div><label>Кол-во</label><input id="qrCount" type="number" value="12" /></div>
@@ -849,7 +907,7 @@
           <button onclick="generatePalletQRs()">Сделать QR паллет</button>
           <button class="sec" onclick="generateZoneQRs()">Сделать QR зон</button>
         </div>
-        <button class="ok" onclick="window.print()">🖨️ Печать / Сохранить PDF</button>
+        <button class="ok" onclick="applyPrintFormat(); window.print();">🖨️ Печать / Сохранить PDF</button>
       </div>
       <div id="printArea" class="qr-grid"></div>
     </section>
@@ -2297,6 +2355,49 @@
     showToast(lastGate ? `Подставлено: ${lastZone || 'Зона C'}, вор. ${lastGate}` : 'Прошлые ворота ещё не сохранялись');
   }
 
+
+  function onPrintFormatChange() {
+    const fmt = document.getElementById('printFormat')?.value || '58x70';
+    const row = document.getElementById('customSizeRow');
+    if (row) row.classList.toggle('hidden', fmt !== 'custom');
+    applyPrintFormat();
+  }
+
+  function applyPrintFormat() {
+    const fmt = document.getElementById('printFormat')?.value || '58x70';
+    const oldPageStyle = document.getElementById('dynamicPageStyle');
+    if (oldPageStyle) oldPageStyle.remove();
+
+    if (fmt === 'a4') {
+      document.body.classList.remove('print-thermal');
+      return;
+    }
+
+    let w = 58, h = 70;
+    if (fmt === 'custom') {
+      w = Math.max(20, Number(document.getElementById('labelW')?.value || 58));
+      h = Math.max(20, Number(document.getElementById('labelH')?.value || 70));
+    } else {
+      [w, h] = fmt.split('x').map(Number);
+    }
+
+    const qrSizeMm = Math.max(18, Math.min(w - 10, h - 22));
+    const fontPt = w >= 90 ? 18 : (w >= 70 ? 15 : 12);
+    const capPt = w >= 90 ? 11 : (w >= 70 ? 10 : 8.5);
+
+    document.body.classList.add('print-thermal');
+    document.documentElement.style.setProperty('--label-w', w + 'mm');
+    document.documentElement.style.setProperty('--label-h', h + 'mm');
+    document.documentElement.style.setProperty('--label-qr', qrSizeMm + 'mm');
+    document.documentElement.style.setProperty('--label-font', fontPt + 'pt');
+    document.documentElement.style.setProperty('--label-cap-font', capPt + 'pt');
+
+    const style = document.createElement('style');
+    style.id = 'dynamicPageStyle';
+    style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } }`;
+    document.head.appendChild(style);
+  }
+
   function addQrTile(area, code, caption) {
     const tile = document.createElement('div');
     tile.className = 'qr-tile';
@@ -2328,6 +2429,7 @@
 
   window.addEventListener('online', () => { updateNetworkUI(); syncQueue(); });
   window.addEventListener('offline', updateNetworkUI);
+  applyPrintFormat();
   loadRefs().then(initAppUI);
 </script>
 </body>
