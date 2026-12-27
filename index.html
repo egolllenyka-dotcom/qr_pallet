@@ -607,7 +607,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v20</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v21</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -1520,14 +1520,27 @@
     hideAllScanCards();
 
     let latest = state.activePallets[qrId] || null;
+    const localFallback = state.activePallets[qrId] || null;
     try {
       if (navigator.onLine && !API_URL.includes('ВСТАВЬТЕ')) {
         const res = await fetch(`${API_URL}?action=passport&qr=${encodeURIComponent(qrId)}`);
         const data = await res.json();
         if (data && data.latest) {
+          const srv = data.latest;
+          const base = localFallback || {};
           latest = {
-            ...data.latest,
-            photoBase64: (latest && latest.photoBase64) ? latest.photoBase64 : ''
+            ...base,
+            ...srv,
+            type: srv.type || base.type || '',
+            number: srv.number || base.number || '',
+            poList: (Array.isArray(srv.poList) && srv.poList.length) ? srv.poList : (base.poList || []),
+            deliveryDate: srv.deliveryDate || base.deliveryDate || '',
+            zone: srv.zone || base.zone || 'Зона C',
+            gate: srv.gate || base.gate || '',
+            status: srv.status || base.status || 'В работе',
+            photoUrl: srv.photoUrl || base.photoUrl || '',
+            comment: srv.comment || base.comment || '',
+            photoBase64: base.photoBase64 || ''
           };
         }
       }
@@ -1862,48 +1875,74 @@
       localStorage.setItem('qr_last_gate', selectedGate);
     } catch (e) {}
 
-    const prevPallet = state.activePallets[currentQr];
+    const prevPallet = state.activePallets[currentQr] || existingPassportData || {};
     const docType = isMoveMode ? 'Перемещение' : 'Приёмка';
-    const tabularLines = poList.map((code, idx) => ({
+
+    // При перемещении гарантированно сохраняем старые PO/TO, дату, состав и фото, если новые не заданы
+    const effectivePoList = poList.length
+      ? poList
+      : ((Array.isArray(prevPallet.poList) && prevPallet.poList.length)
+          ? prevPallet.poList
+          : (prevPallet.number ? [cleanCodeNoSpace(prevPallet.number)] : []));
+    const effectiveNum = num || cleanCodeNoSpace(prevPallet.number) || (effectivePoList[0] || '');
+    const effectiveType = effectiveNum.startsWith('TO') ? 'TO'
+      : (effectiveNum.startsWith('PO') ? 'PO' : (prevPallet.type || document.getElementById('wizType').value));
+    const effectiveDate = document.getElementById('wizDate').value || prevPallet.deliveryDate || '';
+    const effectiveBoxes = boxCount || Number(prevPallet.boxCount || 0) || 0;
+    const effectivePallets = palletCount || Number(prevPallet.palletCount || 0) || 0;
+    const effectiveQty = qtyPcs || Number(prevPallet.qtyPcs || 0) || effectiveBoxes || effectivePallets || 0;
+
+    const preservedUrls = [];
+    const addPreserved = u => {
+      const s = String(u || '').trim();
+      if (s && s.startsWith('http') && !preservedUrls.includes(s)) preservedUrls.push(s);
+    };
+    existingUrls.forEach(addPreserved);
+    extractPhotoUrlsFromRecord(prevPallet).forEach(addPreserved);
+
+    const tabularLines = effectivePoList.map((code, idx) => ({
       number: code,
-      qtyPcs: idx === 0 ? qtyPcs : 0,
-      boxCount: idx === 0 ? boxCount : 0,
-      palletCount: idx === 0 ? palletCount : 0
+      qtyPcs: idx === 0 ? effectiveQty : 0,
+      boxCount: idx === 0 ? effectiveBoxes : 0,
+      palletCount: idx === 0 ? effectivePallets : 0
     }));
+
+    const finalComment = (() => {
+      const base = commentParts.filter(Boolean).join(' | ');
+      if (!photoCount && preservedUrls.length > 1 && !base.includes('Все фото:')) {
+        return [base, 'Все фото: ' + preservedUrls.join(' , ')].filter(Boolean).join(' | ');
+      }
+      return base;
+    })();
+
     const rec = {
       clientTxId: clientTxId,
       docType: docType,
       role: state.user ? (state.user.role || '') : '',
       lines: tabularLines,
-      expectedTs: (docType === 'Приёмка') ? '' : ((prevPallet && prevPallet.timestamp) ? String(prevPallet.timestamp) : ''),
+      expectedTs: '',
       timestamp: new Date().toISOString(),
       qr: currentQr,
-      type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
-      number: num,
-      poList: poList,
-      qtyPcs: qtyPcs,
-      boxCount: boxCount,
-      palletCount: palletCount,
-      photoCount: photoCount,
+      type: effectiveType,
+      number: effectiveNum,
+      poList: effectivePoList,
+      qtyPcs: effectiveQty,
+      boxCount: effectiveBoxes,
+      palletCount: effectivePallets,
+      photoCount: photoCount || preservedUrls.length,
       photoList: [...photoList],
-      deliveryDate: document.getElementById('wizDate').value,
+      deliveryDate: effectiveDate,
       zone: (() => {
-        const baseZone = document.getElementById('wizZone').value || 'Зона C';
+        const baseZone = document.getElementById('wizZone').value || prevPallet.zone || 'Зона C';
         return (/зона\s*c|зона\s*с/i.test(baseZone) && selectedZoneCLine) ? `${baseZone} • ${selectedZoneCLine}` : baseZone;
       })(),
-      gate: selectedGate,
-      status: document.getElementById('wizStatus').value,
-      employee: state.user ? state.user.name : '',
-      comment: (() => {
-        const base = commentParts.filter(Boolean).join(' | ');
-        if (!photoCount && existingUrls.length > 1) {
-          return [base, 'Все фото: ' + existingUrls.join(' , ')].filter(Boolean).join(' | ');
-        }
-        return base;
-      })(),
+      gate: selectedGate || prevPallet.gate || '',
+      status: document.getElementById('wizStatus').value || prevPallet.status || 'В перемещении',
+      employee: state.user ? state.user.name : (prevPallet.employee || ''),
+      comment: finalComment,
       crossdockItems: selectedXdock,
       rawBarcode: currentRawBarcode,
-      photoUrl: (!photoCount && existingUrls.length) ? existingUrls[0] : '',
+      photoUrl: photoCount ? '' : (preservedUrls[0] || prevPallet.photoUrl || ''),
       photoBase64: currentPhotoBase64,
       photoMime: currentPhotoMime
     };
@@ -1967,8 +2006,17 @@
     delete lightRec.photoBase64;
     lightRec.photoCount = photosToUpload.length;
 
-    if (rec.status === RELEASE_STATUS) delete state.activePallets[rec.qr];
-    else state.activePallets[rec.qr] = { ...lightRec };
+    if (rec.status === RELEASE_STATUS) {
+      delete state.activePallets[rec.qr];
+    } else {
+      const prev = state.activePallets[rec.qr] || {};
+      state.activePallets[rec.qr] = {
+        ...prev,
+        ...lightRec,
+        photoUrl: lightRec.photoUrl || prev.photoUrl || '',
+        comment: lightRec.comment || prev.comment || ''
+      };
+    }
     saveRefsCache();
     renderActiveList();
 
