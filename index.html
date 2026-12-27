@@ -568,10 +568,13 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v12</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v13</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
-        <button class="sec" style="max-width:130px;margin:0;" onclick="syncQueue()">Синхр.</button>
+        <div style="display:flex;gap:6px;flex:0 0 auto;">
+          <button class="sec" style="width:auto;padding:8px 10px;margin:0;font-size:12px;" onclick="showDiagnostics()">Лог</button>
+          <button class="sec" style="width:auto;padding:8px 12px;margin:0;font-size:12px;" onclick="syncQueue()">Синхр.</button>
+        </div>
       </div>
     </div>
 
@@ -1108,27 +1111,67 @@
     } catch (e) {}
   }
 
+  const TELEMETRY_MAX = 30;
+  let telemetryLog = [];
+
+  function logEvent(type, detail) {
+    telemetryLog.unshift({
+      t: new Date().toLocaleTimeString('ru-RU'),
+      type: type,
+      detail: String(detail || '')
+    });
+    if (telemetryLog.length > TELEMETRY_MAX) telemetryLog.pop();
+  }
+
+  function showDiagnostics() {
+    const lines = telemetryLog.slice(0, 12).map(e => `[${e.t}] ${e.type}: ${e.detail}`);
+    alert(lines.length ? lines.join('\n') : 'Событий пока нет');
+  }
+
+  async function loadPlansLazy(forceNoCache) {
+    if (!API_URL || API_URL.includes('ВСТАВЬТЕ')) return;
+    try {
+      const t0 = performance.now();
+      const qs = forceNoCache ? '?mode=plans&nocache=1' : '?mode=plans';
+      const res = await fetch(API_URL + qs);
+      const data = await res.json();
+      if (data && Array.isArray(data.plans)) state.plans = data.plans;
+      if (data && Array.isArray(data.crossdock)) state.crossdock = data.crossdock;
+      saveRefsCache();
+      filterPlanSelect();
+      if (!document.getElementById('crossdockView').classList.contains('hidden')) {
+        renderCrossdockTab();
+      }
+      logEvent('plans', `${Math.round(performance.now() - t0)}мс, строк: ${state.plans.length}`);
+    } catch (e) {
+      logEvent('plans_err', e.message);
+    }
+  }
+
   async function loadRefs(showMsg) {
     renderSelects();
     renderActiveList();
     if (!API_URL || API_URL.includes('ВСТАВЬТЕ')) return;
     try {
-      const url = showMsg ? (API_URL + (API_URL.includes('?') ? '&' : '?') + 'nocache=1') : API_URL;
-      const res = await fetch(url);
+      const t0 = performance.now();
+      const qs = showMsg ? '?mode=boot&nocache=1' : '?mode=boot';
+      const res = await fetch(API_URL + qs);
       const data = await res.json();
       if (data.zones && data.zones.length) {
         state.zones = data.zones.includes('Зона C') ? data.zones : ['Зона C', ...data.zones];
       }
       if (data.statuses && data.statuses.length) state.statuses = data.statuses;
       if (data.employees && data.employees.length) state.employees = data.employees;
-      if (data.plans) state.plans = data.plans;
-      if (data.crossdock && data.crossdock.length) state.crossdock = data.crossdock;
       if (data.activePallets) state.activePallets = data.activePallets;
       saveRefsCache();
       renderSelects();
       renderActiveList();
+      logEvent('boot', `${Math.round(performance.now() - t0)}мс, v=${data.version || '?'}`);
       if (showMsg) showToast('Справочники обновлены');
+      // Тяжёлые планы/кроссдок догружаем в фоне
+      loadPlansLazy(Boolean(showMsg));
     } catch (e) {
+      logEvent('boot_err', e.message);
       if (showMsg) showToast('Не удалось загрузить справочники');
     }
   }
@@ -1588,8 +1631,10 @@
       localStorage.setItem('qr_last_gate', selectedGate);
     } catch (e) {}
 
+    const prevPallet = state.activePallets[currentQr];
     const rec = {
       clientTxId: clientTxId,
+      expectedTs: (prevPallet && prevPallet.timestamp) ? String(prevPallet.timestamp) : '',
       timestamp: new Date().toISOString(),
       qr: currentQr,
       type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
@@ -1650,6 +1695,7 @@
         }
       } catch (e) {
         lastErr = e;
+        logEvent('retry', `${payload.action || 'batch'} #${attempt}: ${e.message}`);
         if (attempt < maxRetries) await new Promise(r => setTimeout(r, 800 * attempt));
       }
     }
