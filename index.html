@@ -607,7 +607,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v21</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v22</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -648,7 +648,10 @@
           <span id="passStatusBadge" class="badge">—</span>
         </div>
         <div id="passDetails" style="font-size:14px;margin:8px 0;line-height:1.5;"></div>
-        <img id="passPhoto" class="photo-preview hidden" alt="Фото паллета" />
+        <div id="passSinglePhotoBox" class="hidden" style="position:relative;margin-top:10px;">
+          <img id="passPhoto" class="photo-preview" alt="Фото паллета" style="margin-top:0;" />
+          <button type="button" class="photo-thumb-del" style="width:auto !important;height:auto;padding:5px 10px !important;border-radius:10px;font-size:12px;" onclick="deletePassportPhoto(0)">🗑 Удалить</button>
+        </div>
         <div id="passGallery" class="pass-gallery hidden"></div>
         <div class="row" style="margin-top:10px;">
           <button class="ok" onclick="startMoveMode()">🔄 Переместить / Обновить</button>
@@ -1138,13 +1141,18 @@
     ];
   }
 
+  let currentPassportUrls = [];
+
   function setPassportPhoto(latest) {
     const img = document.getElementById('passPhoto');
+    const singleBox = document.getElementById('passSinglePhotoBox');
     const gallery = document.getElementById('passGallery');
     const urls = extractPhotoUrlsFromRecord(latest);
+    currentPassportUrls = [...urls];
+    currentLightboxUrls = [...urls];
 
     if (!urls.length) {
-      img.classList.add('hidden');
+      if (singleBox) singleBox.classList.add('hidden');
       img.removeAttribute('src');
       if (gallery) { gallery.classList.add('hidden'); gallery.innerHTML = ''; }
       return;
@@ -1157,28 +1165,88 @@
       img.onerror = () => {
         idx += 1;
         if (idx < candidates.length) img.src = candidates[idx];
-        else img.classList.add('hidden');
+        else if (singleBox) singleBox.classList.add('hidden');
       };
-      img.classList.remove('hidden');
+      if (singleBox) singleBox.classList.remove('hidden');
       img.src = candidates[0];
       return;
     }
 
-    img.classList.add('hidden');
+    if (singleBox) singleBox.classList.add('hidden');
     img.removeAttribute('src');
     if (!gallery) return;
-    currentLightboxUrls = urls;
     gallery.classList.remove('hidden');
     gallery.innerHTML = urls.map((u, i) => {
       const cands = buildPhotoCandidates(u);
       const encoded = encodeURIComponent(JSON.stringify(cands));
       return `
         <div class="pass-gallery-item">
+          <button type="button" class="photo-thumb-del" title="Удалить фото" onclick="event.stopPropagation(); deletePassportPhoto(${i})">×</button>
           <img src="${escapeHtml(cands[0])}" data-cands="${encoded}" data-cidx="0" alt="Фото ${i + 1}" onclick="openLightbox(${i})" onerror="handleGalleryImgError(this)" />
           <a class="pass-gallery-cap" href="${escapeHtml(u)}" target="_blank" rel="noopener">Фото #${i + 1} (открыть)</a>
         </div>
       `;
     }).join('');
+  }
+
+  async function deletePassportPhoto(idx) {
+    if (!currentQr || !currentPassportUrls.length) return;
+    const targetUrl = currentPassportUrls[idx];
+    if (!targetUrl) return;
+    if (!confirm(`Удалить фото #${idx + 1} у ${currentQr}?`)) return;
+
+    const remaining = currentPassportUrls.filter((_, i) => i !== idx);
+    currentPassportUrls = remaining;
+    currentLightboxUrls = [...remaining];
+
+    const cur = state.activePallets[currentQr] || existingPassportData || {};
+    const nextPhotoUrl = remaining[0] || '';
+    const nextComment = removeUrlFromCommentTextClient(cur.comment || '', targetUrl, remaining);
+
+    const updated = {
+      ...cur,
+      photoUrl: nextPhotoUrl,
+      comment: nextComment
+    };
+    state.activePallets[currentQr] = updated;
+    existingPassportData = updated;
+    saveRefsCache();
+    renderActiveList();
+    setPassportPhoto(updated);
+    showToast('Фото удалено');
+
+    if (navigator.onLine && !API_URL.includes('ВСТАВЬТЕ') && targetUrl.startsWith('http')) {
+      try {
+        await postJsonWithRetry({
+          action: 'delete_photo',
+          qr: currentQr,
+          photoUrl: targetUrl,
+          remainingUrls: remaining
+        }, 2);
+        logEvent('del_photo', `${currentQr} #${idx + 1}`);
+      } catch (e) {
+        logEvent('del_photo_err', e.message);
+        showToast('Удалено локально, ошибка синхронизации с сервером');
+      }
+    }
+  }
+
+  function removeUrlFromCommentTextClient(comment, targetUrl, remainingUrls) {
+    let s = String(comment || '').trim();
+    if (!s) return '';
+    const escaped = String(targetUrl || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (escaped) s = s.replace(new RegExp(escaped, 'g'), '');
+    s = s
+      .replace(/\s*,\s*,/g, ' , ')
+      .replace(/Все фото(?:\s*\(\d+\))?:\s*(?:\s*,\s*|\s*\|)/gi, ' | ')
+      .replace(/\s*\|\s*Все фото(?:\s*\(\d+\))?:\s*$/gi, '')
+      .replace(/\s*\|\s*\|/g, ' | ')
+      .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
+      .trim();
+    if (remainingUrls && remainingUrls.length > 1 && !s.includes('Все фото:')) {
+      s = [s, 'Все фото: ' + remainingUrls.join(' , ')].filter(Boolean).join(' | ');
+    }
+    return s;
   }
 
   function handleGalleryImgError(imgEl) {
