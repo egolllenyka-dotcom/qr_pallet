@@ -267,6 +267,34 @@
       border: 1px solid var(--border);
       margin-top: 10px;
     }
+    .pass-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pass-gallery-item {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+    }
+    .pass-gallery-item img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+    }
+    .pass-gallery-cap {
+      display: block;
+      padding: 5px 8px;
+      font-size: 11px;
+      color: var(--muted);
+      text-decoration: none;
+      background: rgba(11, 18, 32, 0.92);
+    }
     .badge {
       display: inline-flex;
       align-items: center;
@@ -549,6 +577,7 @@
         </div>
         <div id="passDetails" style="font-size:14px;margin:8px 0;line-height:1.5;"></div>
         <img id="passPhoto" class="photo-preview hidden" alt="Фото паллета" />
+        <div id="passGallery" class="pass-gallery hidden"></div>
         <div class="row" style="margin-top:10px;">
           <button class="ok" onclick="startWizardStep2()">Обновить / Переместить</button>
           <button class="err" onclick="releaseCurrentQr()">Освободить QR</button>
@@ -922,39 +951,98 @@
     return m ? `https://lh3.googleusercontent.com/d/${m[1]}` : s;
   }
 
+  function extractPhotoUrlsFromRecord(latest) {
+    const urls = [];
+    const pushUnique = u => {
+      const s = String(u || '').trim();
+      if (s && !urls.includes(s)) urls.push(s);
+    };
+    if (latest && latest.photoUrl) pushUnique(latest.photoUrl);
+    if (latest && latest.comment) {
+      const matches = String(latest.comment).match(/https?:\/\/drive\.google\.com\/[^\s|,]+/g) || [];
+      matches.forEach(pushUnique);
+    }
+    if (latest && Array.isArray(latest.photoList) && latest.photoList.length) {
+      latest.photoList.forEach(p => {
+        if (p) pushUnique(p.startsWith('data:') ? p : `data:image/jpeg;base64,${p}`);
+      });
+    }
+    if (!urls.length && latest && latest.photoBase64) {
+      pushUnique(latest.photoBase64.startsWith('data:') ? latest.photoBase64 : `data:image/jpeg;base64,${latest.photoBase64}`);
+    }
+    return urls;
+  }
+
+  function buildPhotoCandidates(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (!s) return [];
+    if (s.startsWith('data:image/')) return [s];
+    const m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (!m) return [s];
+    const id = m[1];
+    return [
+      `https://lh3.googleusercontent.com/d/${id}=w1200`,
+      `https://drive.google.com/thumbnail?id=${id}&sz=w1200`,
+      `https://lh3.googleusercontent.com/d/${id}`,
+      `https://drive.google.com/uc?export=view&id=${id}`
+    ];
+  }
+
   function setPassportPhoto(latest) {
     const img = document.getElementById('passPhoto');
-    const firstListPhoto = (latest && Array.isArray(latest.photoList) && latest.photoList.length)
-      ? latest.photoList[0]
-      : '';
-    const candidates = [
-      toDirectPhotoUrl(latest && latest.photoUrl),
-      latest && latest.photoUrl ? String(latest.photoUrl).replace('/view', '/preview') : '',
-      firstListPhoto
-        ? (firstListPhoto.startsWith('data:') ? firstListPhoto : `data:image/jpeg;base64,${firstListPhoto}`)
-        : '',
-      latest && latest.photoBase64
-        ? (latest.photoBase64.startsWith('data:') ? latest.photoBase64 : `data:image/jpeg;base64,${latest.photoBase64}`)
-        : ''
-    ].filter(Boolean);
+    const gallery = document.getElementById('passGallery');
+    const urls = extractPhotoUrlsFromRecord(latest);
 
-    if (!candidates.length) {
+    if (!urls.length) {
       img.classList.add('hidden');
       img.removeAttribute('src');
+      if (gallery) { gallery.classList.add('hidden'); gallery.innerHTML = ''; }
       return;
     }
 
-    let idx = 0;
-    img.onerror = () => {
-      idx += 1;
-      if (idx < candidates.length) {
-        img.src = candidates[idx];
+    if (urls.length === 1) {
+      if (gallery) { gallery.classList.add('hidden'); gallery.innerHTML = ''; }
+      const candidates = buildPhotoCandidates(urls[0]);
+      let idx = 0;
+      img.onerror = () => {
+        idx += 1;
+        if (idx < candidates.length) img.src = candidates[idx];
+        else img.classList.add('hidden');
+      };
+      img.classList.remove('hidden');
+      img.src = candidates[0];
+      return;
+    }
+
+    img.classList.add('hidden');
+    img.removeAttribute('src');
+    if (!gallery) return;
+    gallery.classList.remove('hidden');
+    gallery.innerHTML = urls.map((u, i) => {
+      const cands = buildPhotoCandidates(u);
+      const encoded = encodeURIComponent(JSON.stringify(cands));
+      return `
+        <div class="pass-gallery-item">
+          <img src="${escapeHtml(cands[0])}" data-cands="${encoded}" data-cidx="0" alt="Фото ${i + 1}" onclick="window.open('${escapeHtml(u)}', '_blank')" onerror="handleGalleryImgError(this)" />
+          <a class="pass-gallery-cap" href="${escapeHtml(u)}" target="_blank" rel="noopener">Фото #${i + 1} (открыть)</a>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function handleGalleryImgError(imgEl) {
+    try {
+      const cands = JSON.parse(decodeURIComponent(imgEl.dataset.cands || '[]'));
+      const next = Number(imgEl.dataset.cidx || 0) + 1;
+      if (next < cands.length) {
+        imgEl.dataset.cidx = String(next);
+        imgEl.src = cands[next];
       } else {
-        img.classList.add('hidden');
+        imgEl.style.display = 'none';
       }
-    };
-    img.classList.remove('hidden');
-    img.src = candidates[0];
+    } catch (e) {
+      imgEl.style.display = 'none';
+    }
   }
 
   async function loadRefs(showMsg) {
