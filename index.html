@@ -370,19 +370,48 @@
       justify-content: center;
       padding: 14px;
     }
-    .lightbox img {
-      max-width: 100%;
-      max-height: 76vh;
-      object-fit: contain;
+    .lightbox-stage {
+      width: 100%;
+      max-width: 680px;
+      height: 72vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       border-radius: 12px;
       border: 1px solid var(--border);
+      background: rgba(7, 11, 20, 0.85);
+      touch-action: none;
+      position: relative;
+    }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+      transform-origin: center center;
+      transition: transform 0.08s ease-out;
+      user-select: none;
+      -webkit-user-drag: none;
+      cursor: grab;
+    }
+    .lightbox img.dragging {
+      cursor: grabbing;
+      transition: none;
     }
     .lightbox-bar {
       display: flex;
-      gap: 8px;
-      margin-top: 12px;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
       width: 100%;
-      max-width: 460px;
+      max-width: 560px;
+    }
+    .lightbox-bar button {
+      flex: 1 1 56px;
+      margin-top: 0;
+      padding: 10px 8px;
+      font-size: 13px;
     }
     .lightbox-cap {
       color: var(--muted);
@@ -607,7 +636,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v22</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v23</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -649,7 +678,7 @@
         </div>
         <div id="passDetails" style="font-size:14px;margin:8px 0;line-height:1.5;"></div>
         <div id="passSinglePhotoBox" class="hidden" style="position:relative;margin-top:10px;">
-          <img id="passPhoto" class="photo-preview" alt="Фото паллета" style="margin-top:0;" />
+          <img id="passPhoto" class="photo-preview" alt="Фото паллета" style="margin-top:0;cursor:zoom-in;" onclick="openLightbox(0)" />
           <button type="button" class="photo-thumb-del" style="width:auto !important;height:auto;padding:5px 10px !important;border-radius:10px;font-size:12px;" onclick="deletePassportPhoto(0)">🗑 Удалить</button>
         </div>
         <div id="passGallery" class="pass-gallery hidden"></div>
@@ -981,12 +1010,17 @@
 </div>
 
 <div id="lightboxModal" class="lightbox hidden" onclick="if(event.target===this)closeLightbox()">
-  <div id="lightboxCap" class="lightbox-cap">1 / 1</div>
-  <img id="lightboxImg" src="" alt="Просмотр фото" />
+  <div id="lightboxCap" class="lightbox-cap">1 / 1 • 100%</div>
+  <div class="lightbox-stage" id="lightboxStage" onclick="if(event.target===this)closeLightbox()">
+    <img id="lightboxImg" src="" alt="Просмотр фото" ondblclick="toggleLightboxZoom()" />
+  </div>
   <div class="lightbox-bar">
     <button type="button" class="sec" onclick="stepLightbox(-1)">←</button>
-    <button type="button" class="sec" onclick="copyCurrentLightboxUrl()">Копир. ссылку</button>
+    <button type="button" class="sec" onclick="adjustLightboxZoom(-0.5)">−</button>
+    <button type="button" class="sec" onclick="resetLightboxZoom()">100%</button>
+    <button type="button" class="sec" onclick="adjustLightboxZoom(0.5)">+</button>
     <button type="button" class="sec" onclick="stepLightbox(1)">→</button>
+    <button type="button" class="sec" onclick="copyCurrentLightboxUrl()">Ссылка</button>
     <button type="button" class="err" onclick="closeLightbox()">✕</button>
   </div>
 </div>
@@ -2608,17 +2642,51 @@
 
   let currentLightboxUrls = [];
   let currentLightboxIdx = 0;
+  let lbScale = 1;
+  let lbPanX = 0;
+  let lbPanY = 0;
+  let lbDragStart = null;
+  let lbPinchDist = null;
+
+  function applyLightboxTransform() {
+    const img = document.getElementById('lightboxImg');
+    const cap = document.getElementById('lightboxCap');
+    if (img) {
+      img.style.transform = `translate(${lbPanX}px, ${lbPanY}px) scale(${lbScale})`;
+    }
+    if (cap && currentLightboxUrls.length) {
+      cap.textContent = `${currentLightboxIdx + 1} / ${currentLightboxUrls.length} • ${Math.round(lbScale * 100)}%`;
+    }
+  }
+
+  function resetLightboxZoom() {
+    lbScale = 1;
+    lbPanX = 0;
+    lbPanY = 0;
+    applyLightboxTransform();
+  }
+
+  function adjustLightboxZoom(delta) {
+    lbScale = Math.max(1, Math.min(4, Number((lbScale + delta).toFixed(2))));
+    if (lbScale === 1) { lbPanX = 0; lbPanY = 0; }
+    applyLightboxTransform();
+  }
+
+  function toggleLightboxZoom() {
+    if (lbScale > 1.05) resetLightboxZoom();
+    else { lbScale = 2.2; applyLightboxTransform(); }
+  }
 
   function openLightbox(idx) {
     if (!currentLightboxUrls.length) return;
     currentLightboxIdx = Math.max(0, Math.min(idx, currentLightboxUrls.length - 1));
     const modal = document.getElementById('lightboxModal');
     const img = document.getElementById('lightboxImg');
-    const cap = document.getElementById('lightboxCap');
     const cands = buildPhotoCandidates(currentLightboxUrls[currentLightboxIdx]);
+    resetLightboxZoom();
     img.src = cands[0] || currentLightboxUrls[currentLightboxIdx];
-    cap.textContent = `${currentLightboxIdx + 1} / ${currentLightboxUrls.length}`;
     modal.classList.remove('hidden');
+    applyLightboxTransform();
   }
 
   function stepLightbox(delta) {
@@ -2628,8 +2696,78 @@
   }
 
   function closeLightbox() {
+    resetLightboxZoom();
     document.getElementById('lightboxModal').classList.add('hidden');
   }
+
+  (function initLightboxGestures() {
+    document.addEventListener('DOMContentLoaded', () => {
+      const stage = document.getElementById('lightboxStage');
+      const img = document.getElementById('lightboxImg');
+      if (!stage || !img) return;
+
+      stage.addEventListener('wheel', e => {
+        if (document.getElementById('lightboxModal').classList.contains('hidden')) return;
+        e.preventDefault();
+        adjustLightboxZoom(e.deltaY < 0 ? 0.35 : -0.35);
+      }, { passive: false });
+
+      img.addEventListener('mousedown', e => {
+        if (lbScale <= 1) return;
+        lbDragStart = { x: e.clientX - lbPanX, y: e.clientY - lbPanY };
+        img.classList.add('dragging');
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (!lbDragStart) return;
+        lbPanX = e.clientX - lbDragStart.x;
+        lbPanY = e.clientY - lbDragStart.y;
+        applyLightboxTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        lbDragStart = null;
+        img.classList.remove('dragging');
+      });
+
+      stage.addEventListener('touchstart', e => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          lbPinchDist = Math.hypot(dx, dy);
+          lbDragStart = null;
+        } else if (e.touches.length === 1 && lbScale > 1) {
+          lbDragStart = { x: e.touches[0].clientX - lbPanX, y: e.touches[0].clientY - lbPanY };
+          img.classList.add('dragging');
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchmove', e => {
+        if (e.touches.length === 2 && lbPinchDist) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const ratio = dist / lbPinchDist;
+          lbPinchDist = dist;
+          lbScale = Math.max(1, Math.min(4, Number((lbScale * ratio).toFixed(2))));
+          if (lbScale === 1) { lbPanX = 0; lbPanY = 0; }
+          applyLightboxTransform();
+        } else if (e.touches.length === 1 && lbDragStart) {
+          e.preventDefault();
+          lbPanX = e.touches[0].clientX - lbDragStart.x;
+          lbPanY = e.touches[0].clientY - lbDragStart.y;
+          applyLightboxTransform();
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchend', () => {
+        lbPinchDist = null;
+        lbDragStart = null;
+        img.classList.remove('dragging');
+      });
+    });
+  })();
 
   async function copyCurrentLightboxUrl() {
     const u = currentLightboxUrls[currentLightboxIdx] || '';
