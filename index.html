@@ -607,7 +607,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v17</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v18</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -1341,6 +1341,7 @@
     updateNetworkUI();
     renderSelects();
     renderActiveList();
+    onZoneChange();
   }
 
   function switchTab(id, btn) {
@@ -1603,6 +1604,8 @@
     hideAllScanCards();
     document.getElementById('step4Card').classList.remove('hidden');
     setStepHighlight(4);
+    onZoneChange();
+    onZoneChange();
   }
 
   function goStep3() {
@@ -1733,6 +1736,10 @@
   }
 
   async function savePalletRecord() {
+    const baseZoneCheck = document.getElementById('wizZone')?.value || '';
+    if (/зона\s*c|зона\s*с/i.test(baseZoneCheck) && !selectedZoneCLine) {
+      return showToast('Выберите линию для Зоны C (Линия 1–6)');
+    }
     if (!selectedGate) return showToast('Выберите ворота (28, 27, 26, 23 или 22)');
     const inpNum = cleanCodeNoSpace(document.getElementById('wizNumber').value);
     if (inpNum) addPoToList(inpNum);
@@ -1766,6 +1773,7 @@
     const clientTxId = `${currentQr}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     try {
       localStorage.setItem('qr_last_zone', document.getElementById('wizZone').value || 'Зона C');
+      localStorage.setItem('qr_last_zone_c_line', selectedZoneCLine || '');
       localStorage.setItem('qr_last_gate', selectedGate);
     } catch (e) {}
 
@@ -2442,7 +2450,14 @@
       });
     }
     onZoneChange();
-    showToast(lastGate ? `Подставлено: ${lastZone || 'Зона C'}, вор. ${lastGate}` : 'Прошлые ворота ещё не сохранялись');
+    const lastLine = localStorage.getItem('qr_last_zone_c_line') || '';
+    if (/зона\s*c|зона\s*с/i.test(lastZone || '') && lastLine) {
+      selectedZoneCLine = lastLine;
+      document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => {
+        b.classList.toggle('active', b.textContent.trim() === lastLine);
+      });
+    }
+    showToast(lastGate ? `Подставлено: ${lastZone || 'Зона C'}${selectedZoneCLine ? ' • ' + selectedZoneCLine : ''}, вор. ${lastGate}` : 'Прошлые ворота ещё не сохранялись');
   }
 
 
