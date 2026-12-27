@@ -878,13 +878,17 @@
     { name: 'Приемщик', role: 'Водитель погрузчика', pin: '2222' }
   ];
 
+  const CACHE_KEY = 'qr_refs_cache_v1';
+  let cachedRefs = {};
+  try { cachedRefs = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch (e) {}
+
   let state = {
-    zones: [...DEFAULT_ZONES],
-    statuses: [...DEFAULT_STATUSES],
-    employees: [...DEFAULT_EMPLOYEES],
-    plans: [],
-    crossdock: [],
-    activePallets: {},
+    zones: Array.isArray(cachedRefs.zones) && cachedRefs.zones.length ? cachedRefs.zones : [...DEFAULT_ZONES],
+    statuses: Array.isArray(cachedRefs.statuses) && cachedRefs.statuses.length ? cachedRefs.statuses : [...DEFAULT_STATUSES],
+    employees: Array.isArray(cachedRefs.employees) && cachedRefs.employees.length ? cachedRefs.employees : [...DEFAULT_EMPLOYEES],
+    plans: Array.isArray(cachedRefs.plans) ? cachedRefs.plans : [],
+    crossdock: Array.isArray(cachedRefs.crossdock) ? cachedRefs.crossdock : [],
+    activePallets: (cachedRefs.activePallets && typeof cachedRefs.activePallets === 'object') ? cachedRefs.activePallets : {},
     user: JSON.parse(localStorage.getItem('qr_user') || 'null'),
     queue: JSON.parse(localStorage.getItem('qr_queue') || '[]')
   };
@@ -1045,11 +1049,27 @@
     }
   }
 
+  function saveRefsCache() {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        zones: state.zones,
+        statuses: state.statuses,
+        employees: state.employees,
+        plans: state.plans,
+        crossdock: state.crossdock,
+        activePallets: state.activePallets,
+        ts: Date.now()
+      }));
+    } catch (e) {}
+  }
+
   async function loadRefs(showMsg) {
     renderSelects();
+    renderActiveList();
     if (!API_URL || API_URL.includes('ВСТАВЬТЕ')) return;
     try {
-      const res = await fetch(API_URL);
+      const url = showMsg ? (API_URL + (API_URL.includes('?') ? '&' : '?') + 'nocache=1') : API_URL;
+      const res = await fetch(url);
       const data = await res.json();
       if (data.zones && data.zones.length) {
         state.zones = data.zones.includes('Зона C') ? data.zones : ['Зона C', ...data.zones];
@@ -1059,6 +1079,7 @@
       if (data.plans) state.plans = data.plans;
       if (data.crossdock && data.crossdock.length) state.crossdock = data.crossdock;
       if (data.activePallets) state.activePallets = data.activePallets;
+      saveRefsCache();
       renderSelects();
       renderActiveList();
       if (showMsg) showToast('Справочники обновлены');
@@ -1267,13 +1288,14 @@
 
   function goStep2() { startWizardStep2(); }
 
-  function compressImageFile(file) {
+  function compressImageFile(file, isHeavyBatch) {
     return new Promise(resolve => {
       const reader = new FileReader();
       reader.onload = e => {
         const img = new Image();
         img.onload = () => {
-          const maxSide = 1280;
+          const maxSide = isHeavyBatch ? 1024 : 1280;
+          const quality = isHeavyBatch ? 0.65 : 0.75;
           let w = img.width, h = img.height;
           if (w > maxSide || h > maxSide) {
             if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
@@ -1282,7 +1304,7 @@
           const canvas = document.createElement('canvas');
           canvas.width = w; canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.75));
+          resolve(canvas.toDataURL('image/jpeg', quality));
         };
         img.src = e.target.result;
       };
@@ -1293,8 +1315,9 @@
   async function handlePhotoSelected(input) {
     const files = Array.from((input && input.files) || []);
     if (!files.length) return;
+    const isHeavyBatch = (photoList.length + files.length) >= 6;
     for (const file of files) {
-      const dataUrl = await compressImageFile(file);
+      const dataUrl = await compressImageFile(file, isHeavyBatch);
       photoList.push(dataUrl);
     }
     currentPhotoMime = 'image/jpeg';
@@ -1552,30 +1575,117 @@
     resetToStep1();
   }
 
-  async function pushRecord(rec) {
-    if (rec.status === RELEASE_STATUS) delete state.activePallets[rec.qr];
-    else state.activePallets[rec.qr] = { ...rec };
+  async function postJsonWithRetry(payload, maxRetries = 3) {
+    let lastErr = null;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const text = await res.text();
+        try {
+          const json = JSON.parse(text);
+          if (json && json.ok === false) throw new Error(json.error || 'Ошибка сервера');
+          return json;
+        } catch (parseErr) {
+          if (res.ok) return { ok: true };
+          throw parseErr;
+        }
+      } catch (e) {
+        lastErr = e;
+        if (attempt < maxRetries) await new Promise(r => setTimeout(r, 800 * attempt));
+      }
+    }
+    throw lastErr;
+  }
 
-    state.queue.push(rec);
-    localStorage.setItem('qr_queue', JSON.stringify(state.queue));
-    updateNetworkUI();
+  async function pushRecord(rec) {
+    // В локальный кэш и state кладём лёгкую копию без тяжёлых base64
+    const lightRec = { ...rec };
+    const photosToUpload = Array.isArray(rec.photoList) && rec.photoList.length
+      ? [...rec.photoList]
+      : (rec.photoBase64 ? [rec.photoBase64] : []);
+    delete lightRec.photoList;
+    delete lightRec.photoBase64;
+    lightRec.photoCount = photosToUpload.length;
+
+    if (rec.status === RELEASE_STATUS) delete state.activePallets[rec.qr];
+    else state.activePallets[rec.qr] = { ...lightRec };
+    saveRefsCache();
     renderActiveList();
-    showToast('Сохранено: ' + rec.qr);
-    await syncQueue();
+
+    if (!navigator.onLine || API_URL.includes('ВСТАВЬТЕ')) {
+      state.queue.push(lightRec);
+      try { localStorage.setItem('qr_queue', JSON.stringify(state.queue)); } catch (e) {}
+      updateNetworkUI();
+      showToast('Офлайн: запись сохранена в очередь (' + rec.qr + ')');
+      return;
+    }
+
+    try {
+      showToast('Сохраняю запись ' + rec.qr + '...');
+      const createRes = await postJsonWithRetry({
+        action: 'create_record',
+        record: lightRec,
+        rebuild: photosToUpload.length === 0
+      });
+      const rowNum = createRes && createRes.rowNum ? Number(createRes.rowNum) : 0;
+
+      if (photosToUpload.length > 0 && rowNum >= 2) {
+        const chunkSize = photosToUpload.length >= 6 ? 1 : 2;
+        const uploadedUrls = [];
+        let uploadedCount = 0;
+
+        for (let i = 0; i < photosToUpload.length; i += chunkSize) {
+          const chunk = photosToUpload.slice(i, i + chunkSize);
+          const isLast = (i + chunkSize) >= photosToUpload.length;
+          showToast(`Загружаю фото: ${Math.min(i + chunk.length, photosToUpload.length)} / ${photosToUpload.length}`);
+          const upRes = await postJsonWithRetry({
+            action: 'upload_photo',
+            qr: rec.qr,
+            rowNum: rowNum,
+            startIndex: i + 1,
+            photos: chunk,
+            photoMime: rec.photoMime || 'image/jpeg',
+            rebuild: isLast
+          });
+          if (upRes && Array.isArray(upRes.photoUrls)) {
+            uploadedUrls.push(...upRes.photoUrls);
+          }
+          uploadedCount += chunk.length;
+        }
+
+        if (uploadedUrls.length) {
+          state.activePallets[rec.qr] = {
+            ...state.activePallets[rec.qr],
+            photoUrl: uploadedUrls[0],
+            comment: [lightRec.comment, uploadedUrls.length > 1 ? 'Все фото: ' + uploadedUrls.join(' , ') : ''].filter(Boolean).join(' | ')
+          };
+          saveRefsCache();
+          renderActiveList();
+        }
+        showToast(`Готово! Сохранено ${rec.qr} • фото: ${uploadedCount}`);
+      } else {
+        showToast('Сохранено: ' + rec.qr);
+      }
+      updateNetworkUI();
+    } catch (e) {
+      state.queue.push(lightRec);
+      try { localStorage.setItem('qr_queue', JSON.stringify(state.queue)); } catch (err) {}
+      updateNetworkUI();
+      showToast('Ошибка отправки — запись в очереди');
+    }
   }
 
   async function syncQueue() {
     if (!navigator.onLine || state.queue.length === 0 || API_URL.includes('ВСТАВЬТЕ')) return;
     const batch = [...state.queue];
     try {
-      await fetch(API_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ records: batch })
-      });
+      await postJsonWithRetry({ records: batch }, 2);
       state.queue = state.queue.slice(batch.length);
-      localStorage.setItem('qr_queue', JSON.stringify(state.queue));
+      try { localStorage.setItem('qr_queue', JSON.stringify(state.queue)); } catch (e) {}
       updateNetworkUI();
       showToast('Синхронизировано с таблицей (' + batch.length + ')');
     } catch (e) {
