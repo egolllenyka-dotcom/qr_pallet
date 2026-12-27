@@ -607,7 +607,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v19</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v20</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -651,7 +651,7 @@
         <img id="passPhoto" class="photo-preview hidden" alt="Фото паллета" />
         <div id="passGallery" class="pass-gallery hidden"></div>
         <div class="row" style="margin-top:10px;">
-          <button class="ok" onclick="startWizardStep2()">Обновить / Переместить</button>
+          <button class="ok" onclick="startMoveMode()">🔄 Переместить / Обновить</button>
           <button class="err" onclick="releaseCurrentQr()">Освободить QR</button>
         </div>
         <button class="sec" onclick="resetToStep1()">← Назад к скану</button>
@@ -749,6 +749,7 @@
       <!-- Шаг 4: Зона C и ворота -->
       <div id="step4Card" class="card hidden">
         <h3>Шаг 4 — Проведение документа (Зона и ворота)</h3>
+        <div id="moveModeBanner" class="warn-box hidden" style="border-color:rgba(16,185,129,0.55);background:rgba(16,185,129,0.14);color:#a7f3d0;"></div>
         <label>Зона хранения</label>
         <select id="wizZone" onchange="onZoneChange()"></select>
 
@@ -1025,6 +1026,8 @@
   let html5Qr = null;
   let poQr = null;
   let currentQr = '';
+  let isMoveMode = false;
+  let existingPassportData = null;
   let photoList = [];
   let requiredPhotoCount = 0;
   let currentPhotoBase64 = '';
@@ -1376,9 +1379,89 @@
     );
   }
 
+
+  function startMoveMode() {
+    if (!existingPassportData) {
+      isMoveMode = false;
+      startWizardStep2();
+      return;
+    }
+    isMoveMode = true;
+    stopPoScanner();
+
+    // Восстанавливаем PO/TO и количество из текущей записи паллета
+    const p = existingPassportData;
+    const rawNums = (Array.isArray(p.poList) && p.poList.length)
+      ? p.poList
+      : String(p.number || '').split(/[,;\s]+/).filter(Boolean);
+    selectedPoList = rawNums.map(x => normalizePoToCode(x) || cleanCodeNoSpace(x)).filter(Boolean);
+    renderPoChips();
+
+    if (p.deliveryDate) {
+      const dEl = document.getElementById('wizDate');
+      if (dEl) dEl.value = normalizeIsoDate(p.deliveryDate) || p.deliveryDate;
+    }
+
+    // Не требуем новые фото при перемещении
+    photoList = [];
+    requiredPhotoCount = 0;
+    currentPhotoBase64 = '';
+    updatePhotoCounterUI();
+    updateQtySummaryUI();
+
+    // Подставляем текущую зону, линию Зоны C и ворота (чтобы можно было быстро поменять)
+    const zoneStr = String(p.zone || 'Зона C');
+    const zoneParts = zoneStr.split('•').map(s => s.trim());
+    const baseZone = zoneParts[0] || 'Зона C';
+    const linePart = zoneParts[1] || '';
+
+    const zEl = document.getElementById('wizZone');
+    if (zEl) {
+      const matchOpt = Array.from(zEl.options).find(o => o.value === baseZone || baseZone.includes(o.value));
+      zEl.value = matchOpt ? matchOpt.value : baseZone;
+    }
+    onZoneChange();
+    if (linePart) {
+      selectedZoneCLine = linePart;
+      document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => {
+        b.classList.toggle('active', b.textContent.trim() === linePart);
+      });
+    }
+
+    if (p.gate) {
+      selectedGate = String(p.gate);
+      const gSel = document.getElementById('wizGateSelect');
+      if (gSel) gSel.value = selectedGate;
+      document.querySelectorAll('#gateButtons .gate-btn').forEach(b => {
+        b.classList.toggle('active', b.textContent.trim() === selectedGate);
+      });
+    }
+
+    const sEl = document.getElementById('wizStatus');
+    if (sEl && p.status) {
+      const sOpt = Array.from(sEl.options).find(o => o.value === p.status);
+      if (sOpt) sEl.value = p.status;
+    }
+
+    const banner = document.getElementById('moveModeBanner');
+    if (banner) {
+      const urls = extractPhotoUrlsFromRecord(p);
+      banner.textContent = `Режим перемещения: PO/TO и фото (${urls.length || (p.photoUrl ? 1 : 0)} шт) сохраняются. Выберите новую зону/линию или ворота и нажмите «Сохранить».`;
+      banner.classList.remove('hidden');
+    }
+
+    hideAllScanCards();
+    document.getElementById('step4Card').classList.remove('hidden');
+    setStepHighlight(4);
+  }
+
   function resetToStep1() {
     stopPoScanner();
     currentQr = '';
+    isMoveMode = false;
+    existingPassportData = null;
+    const mBanner = document.getElementById('moveModeBanner');
+    if (mBanner) { mBanner.textContent = ''; mBanner.classList.add('hidden'); }
     photoList = [];
     requiredPhotoCount = 0;
     currentPhotoBase64 = '';
@@ -1451,6 +1534,7 @@
     } catch (e) {}
 
     if (latest && latest.status !== RELEASE_STATUS) {
+      existingPassportData = latest;
       document.getElementById('passQrTitle').textContent = qrId;
       document.getElementById('passStatusBadge').textContent = latest.status || 'В работе';
       const poListText = (Array.isArray(latest.poList) && latest.poList.length)
@@ -1759,7 +1843,9 @@
     const photoCount = photoList.length;
     currentPhotoBase64 = photoList[0] || '';
     const selectedXdock = getSelectedCrossdockItems();
+    const existingUrls = isMoveMode ? extractPhotoUrlsFromRecord(existingPassportData).filter(u => u.startsWith('http')) : [];
     const commentParts = [document.getElementById('wizComment').value.trim()];
+    if (isMoveMode) commentParts.push('Перемещение (фото сохранены)');
     if (poList.length > 1) {
       commentParts.push('Все PO/TO: ' + poList.join(', '));
     }
@@ -1777,7 +1863,7 @@
     } catch (e) {}
 
     const prevPallet = state.activePallets[currentQr];
-    const docType = 'Приёмка';
+    const docType = isMoveMode ? 'Перемещение' : 'Приёмка';
     const tabularLines = poList.map((code, idx) => ({
       number: code,
       qtyPcs: idx === 0 ? qtyPcs : 0,
@@ -1808,9 +1894,16 @@
       gate: selectedGate,
       status: document.getElementById('wizStatus').value,
       employee: state.user ? state.user.name : '',
-      comment: commentParts.filter(Boolean).join(' | '),
+      comment: (() => {
+        const base = commentParts.filter(Boolean).join(' | ');
+        if (!photoCount && existingUrls.length > 1) {
+          return [base, 'Все фото: ' + existingUrls.join(' , ')].filter(Boolean).join(' | ');
+        }
+        return base;
+      })(),
       crossdockItems: selectedXdock,
       rawBarcode: currentRawBarcode,
+      photoUrl: (!photoCount && existingUrls.length) ? existingUrls[0] : '',
       photoBase64: currentPhotoBase64,
       photoMime: currentPhotoMime
     };
