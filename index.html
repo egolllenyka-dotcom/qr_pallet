@@ -359,6 +359,36 @@
       border-top: 2px solid var(--accent-2);
       background: linear-gradient(180deg, rgba(59,130,246,0.12), transparent);
     }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.94);
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 76vh;
+      object-fit: contain;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .lightbox-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      width: 100%;
+      max-width: 460px;
+    }
+    .lightbox-cap {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
     .toast {
       position: fixed;
       left: 50%; transform: translateX(-50%);
@@ -538,7 +568,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v12</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <button class="sec" style="max-width:130px;margin:0;" onclick="syncQueue()">Синхр.</button>
@@ -680,7 +710,10 @@
         <label>Зона хранения</label>
         <select id="wizZone"></select>
 
-        <label>Ворота</label>
+        <div class="row" style="align-items:center;margin-top:6px;">
+          <label style="margin:0;">Ворота</label>
+          <button type="button" class="chip-btn" style="flex:0 0 auto;" onclick="repeatLastZoneAndGate()">↺ Повторить прошлые</button>
+        </div>
         <div class="gates" id="gateButtons">
           <button type="button" class="gate-btn" onclick="selectGate('28', this)">28</button>
           <button type="button" class="gate-btn" onclick="selectGate('27', this)">27</button>
@@ -859,6 +892,17 @@
   </div>
 </div>
 
+<div id="lightboxModal" class="lightbox hidden" onclick="if(event.target===this)closeLightbox()">
+  <div id="lightboxCap" class="lightbox-cap">1 / 1</div>
+  <img id="lightboxImg" src="" alt="Просмотр фото" />
+  <div class="lightbox-bar">
+    <button type="button" class="sec" onclick="stepLightbox(-1)">←</button>
+    <button type="button" class="sec" onclick="copyCurrentLightboxUrl()">Копир. ссылку</button>
+    <button type="button" class="sec" onclick="stepLightbox(1)">→</button>
+    <button type="button" class="err" onclick="closeLightbox()">✕</button>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -1021,13 +1065,14 @@
     img.classList.add('hidden');
     img.removeAttribute('src');
     if (!gallery) return;
+    currentLightboxUrls = urls;
     gallery.classList.remove('hidden');
     gallery.innerHTML = urls.map((u, i) => {
       const cands = buildPhotoCandidates(u);
       const encoded = encodeURIComponent(JSON.stringify(cands));
       return `
         <div class="pass-gallery-item">
-          <img src="${escapeHtml(cands[0])}" data-cands="${encoded}" data-cidx="0" alt="Фото ${i + 1}" onclick="window.open('${escapeHtml(u)}', '_blank')" onerror="handleGalleryImgError(this)" />
+          <img src="${escapeHtml(cands[0])}" data-cands="${encoded}" data-cidx="0" alt="Фото ${i + 1}" onclick="openLightbox(${i})" onerror="handleGalleryImgError(this)" />
           <a class="pass-gallery-cap" href="${escapeHtml(u)}" target="_blank" rel="noopener">Фото #${i + 1} (открыть)</a>
         </div>
       `;
@@ -1537,7 +1582,14 @@
     }
     if (currentRawBarcode) commentParts.push('ШК короба: ' + currentRawBarcode);
 
+    const clientTxId = `${currentQr}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    try {
+      localStorage.setItem('qr_last_zone', document.getElementById('wizZone').value || 'Зона C');
+      localStorage.setItem('qr_last_gate', selectedGate);
+    } catch (e) {}
+
     const rec = {
+      clientTxId: clientTxId,
       timestamp: new Date().toISOString(),
       qr: currentQr,
       type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
@@ -1565,6 +1617,9 @@
 
   async function releaseCurrentQr() {
     if (!currentQr) return;
+    const p = state.activePallets[currentQr];
+    const info = p ? `${formatPoToDisplay(p.type, p.number)} (${p.zone || 'Зона C'}${p.gate ? ', вор. ' + p.gate : ''})` : currentQr;
+    if (!confirm(`Освободить QR ${currentQr}?\nТекущая запись: ${info}`)) return;
     await pushRecord({
       timestamp: new Date().toISOString(),
       qr: currentQr,
@@ -2091,6 +2146,59 @@
     if (el) {
       el.textContent = `Итого: ${pcs} шт (${unitLabel}) • Кор: ${boxes} • Пал: ${pallets} • Фото: ${photos} шт`;
     }
+  }
+
+
+  let currentLightboxUrls = [];
+  let currentLightboxIdx = 0;
+
+  function openLightbox(idx) {
+    if (!currentLightboxUrls.length) return;
+    currentLightboxIdx = Math.max(0, Math.min(idx, currentLightboxUrls.length - 1));
+    const modal = document.getElementById('lightboxModal');
+    const img = document.getElementById('lightboxImg');
+    const cap = document.getElementById('lightboxCap');
+    const cands = buildPhotoCandidates(currentLightboxUrls[currentLightboxIdx]);
+    img.src = cands[0] || currentLightboxUrls[currentLightboxIdx];
+    cap.textContent = `${currentLightboxIdx + 1} / ${currentLightboxUrls.length}`;
+    modal.classList.remove('hidden');
+  }
+
+  function stepLightbox(delta) {
+    if (!currentLightboxUrls.length) return;
+    const next = (currentLightboxIdx + delta + currentLightboxUrls.length) % currentLightboxUrls.length;
+    openLightbox(next);
+  }
+
+  function closeLightbox() {
+    document.getElementById('lightboxModal').classList.add('hidden');
+  }
+
+  async function copyCurrentLightboxUrl() {
+    const u = currentLightboxUrls[currentLightboxIdx] || '';
+    if (!u) return;
+    try {
+      await navigator.clipboard.writeText(u);
+      showToast('Ссылка скопирована');
+    } catch (e) {
+      showToast(u);
+    }
+  }
+
+  function repeatLastZoneAndGate() {
+    const lastZone = localStorage.getItem('qr_last_zone') || '';
+    const lastGate = localStorage.getItem('qr_last_gate') || '';
+    if (lastZone) {
+      const zEl = document.getElementById('wizZone');
+      if (zEl) zEl.value = lastZone;
+    }
+    if (lastGate) {
+      selectedGate = lastGate;
+      document.querySelectorAll('.gate-btn').forEach(b => {
+        b.classList.toggle('active', b.textContent.trim() === lastGate);
+      });
+    }
+    showToast(lastGate ? `Подставлено: ${lastZone || 'Зона C'}, вор. ${lastGate}` : 'Прошлые ворота ещё не сохранялись');
   }
 
   function addQrTile(area, code, caption) {
