@@ -607,7 +607,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v16</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v17</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -749,19 +749,33 @@
       <!-- Шаг 4: Зона C и ворота -->
       <div id="step4Card" class="card hidden">
         <h3>Шаг 4 — Проведение документа (Зона и ворота)</h3>
-        <label>Вид операции (1С)</label>
-        <select id="wizDocType">
-          <option value="Приёмка">Приёмка (+ остаток)</option>
-          <option value="Перемещение">Перемещение (без смены остатка)</option>
-          <option value="Сторно">Сторно (− остаток, только бригадир/координатор)</option>
-        </select>
         <label>Зона хранения</label>
-        <select id="wizZone"></select>
+        <select id="wizZone" onchange="onZoneChange()"></select>
 
-        <div class="row" style="align-items:center;margin-top:6px;">
-          <label style="margin:0;">Ворота</label>
+        <div id="zoneCLinesBox" class="hidden" style="margin-top:8px;">
+          <label>Линия Зоны C (6 линий)</label>
+          <div class="gates" id="zoneCLineButtons" style="grid-template-columns:repeat(3,1fr);">
+            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 1', this)">Линия 1</button>
+            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 2', this)">Линия 2</button>
+            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 3', this)">Линия 3</button>
+            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 4', this)">Линия 4</button>
+            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 5', this)">Линия 5</button>
+            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 6', this)">Линия 6</button>
+          </div>
+        </div>
+
+        <div class="row" style="align-items:center;margin-top:10px;">
+          <label style="margin:0;">Ворота (выбираются отдельно)</label>
           <button type="button" class="chip-btn" style="flex:0 0 auto;" onclick="repeatLastZoneAndGate()">↺ Повторить прошлые</button>
         </div>
+        <select id="wizGateSelect" onchange="syncGateButtonsFromSelect()" style="margin-top:4px;">
+          <option value="">— выберите ворота —</option>
+          <option value="28">Ворота 28</option>
+          <option value="27">Ворота 27</option>
+          <option value="26">Ворота 26</option>
+          <option value="23">Ворота 23</option>
+          <option value="22">Ворота 22</option>
+        </select>
         <div class="gates" id="gateButtons">
           <button type="button" class="gate-btn" onclick="selectGate('28', this)">28</button>
           <button type="button" class="gate-btn" onclick="selectGate('27', this)">27</button>
@@ -845,6 +859,9 @@
         <button class="sec" style="max-width:120px;margin:0;" onclick="clearXdockSelection()">Снять выбор</button>
       </div>
       <div class="hint">Отметьте TO, которые лежат на паллете, затем нажмите «Привязать к текущему QR» (или сначала отсканируйте QR на вкладке «Скан»).</div>
+
+      <label>Поиск по PO / TO или поставщику</label>
+      <input id="xdockSearch" placeholder="Например: TO051495033, PO03533435, БАБОР..." oninput="renderCrossdockTab()" />
 
       <div class="row" style="margin-top:6px;">
         <div>
@@ -1366,6 +1383,11 @@
     currentPhotoBase64 = '';
     currentRawBarcode = '';
     selectedGate = '';
+    selectedZoneCLine = '';
+    const gSel = document.getElementById('wizGateSelect');
+    if (gSel) gSel.value = '';
+    document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => b.classList.remove('active'));
+    onZoneChange();
     document.getElementById('photoInput').value = '';
     const banner = document.getElementById('photoReqBanner');
     if (banner) { banner.textContent = ''; banner.classList.add('hidden'); }
@@ -1675,10 +1697,39 @@
     setStepHighlight(4);
   }
 
+  let selectedZoneCLine = '';
+
+  function onZoneChange() {
+    const z = document.getElementById('wizZone')?.value || '';
+    const box = document.getElementById('zoneCLinesBox');
+    const isZoneC = /зона\s*c|зона\s*с/i.test(z);
+    if (box) box.classList.toggle('hidden', !isZoneC);
+    if (!isZoneC) {
+      selectedZoneCLine = '';
+      document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => b.classList.remove('active'));
+    }
+  }
+
+  function selectZoneCLine(line, btn) {
+    selectedZoneCLine = line;
+    document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+  }
+
+  function syncGateButtonsFromSelect() {
+    const val = document.getElementById('wizGateSelect')?.value || '';
+    selectedGate = val;
+    document.querySelectorAll('#gateButtons .gate-btn').forEach(b => {
+      b.classList.toggle('active', b.textContent.trim() === val);
+    });
+  }
+
   function selectGate(gate, btn) {
     selectedGate = gate;
-    document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    const sel = document.getElementById('wizGateSelect');
+    if (sel) sel.value = gate;
+    document.querySelectorAll('#gateButtons .gate-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
   }
 
   async function savePalletRecord() {
@@ -1719,7 +1770,7 @@
     } catch (e) {}
 
     const prevPallet = state.activePallets[currentQr];
-    const docType = document.getElementById('wizDocType')?.value || 'Приёмка';
+    const docType = 'Приёмка';
     const tabularLines = poList.map((code, idx) => ({
       number: code,
       qtyPcs: idx === 0 ? qtyPcs : 0,
@@ -1743,7 +1794,10 @@
       photoCount: photoCount,
       photoList: [...photoList],
       deliveryDate: document.getElementById('wizDate').value,
-      zone: document.getElementById('wizZone').value || 'Зона C',
+      zone: (() => {
+        const baseZone = document.getElementById('wizZone').value || 'Зона C';
+        return (/зона\s*c|зона\s*с/i.test(baseZone) && selectedZoneCLine) ? `${baseZone} • ${selectedZoneCLine}` : baseZone;
+      })(),
       gate: selectedGate,
       status: document.getElementById('wizStatus').value,
       employee: state.user ? state.user.name : '',
@@ -2120,7 +2174,40 @@
   function renderCrossdockTab() {
     const dateFilter = document.getElementById('xdockDate')?.value || '';
     const kindFilter = document.getElementById('xdockKind')?.value || 'ALL';
-    const items = renderXdockListInto(document.getElementById('xdockTabList'), dateFilter, kindFilter) || [];
+    const qRaw = (document.getElementById('xdockSearch')?.value || '').trim().toLowerCase();
+    const qCompact = cleanCodeNoSpace(qRaw).toLowerCase();
+    const container = document.getElementById('xdockTabList');
+    let items = [];
+    if (container) {
+      items = getCrossdockSource().filter(item => {
+        if (dateFilter && item.date !== dateFilter) return false;
+        if (kindFilter && kindFilter !== 'ALL' && item.kind !== kindFilter) return false;
+        if (qRaw) {
+          const hay = `${item.number || ''} ${item.kind || ''} ${item.supplier || ''} ${item.date || ''}`.toLowerCase();
+          const hayCompact = hay.replace(/\s+/g, '');
+          if (!hay.includes(qRaw) && !(qCompact && hayCompact.includes(qCompact))) return false;
+        }
+        return true;
+      });
+      if (!items.length) {
+        container.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px;">Нет кроссдок-поставок по заданному фильтру</div>';
+      } else {
+        container.innerHTML = items.map(item => {
+          const key = `${item.date}|${item.number}|${item.kind}`;
+          const checked = selectedCrossdockKeys.has(key) ? 'checked' : '';
+          const tagClass = item.kind === '926-КОРТЕС' ? 'xdock-tag cortes' : 'xdock-tag';
+          return `
+            <label class="xdock-item">
+              <input type="checkbox" ${checked} onchange="toggleCrossdockKey('${escapeHtml(key)}', this.checked)" />
+              <div style="flex:1;min-width:0;">
+                <b>${escapeHtml(item.number)}</b> <span class="${tagClass}">${escapeHtml(item.kind)}</span>
+                <div style="font-size:12px;color:var(--muted);">${escapeHtml(item.date || '—')} • ${escapeHtml(item.supplier || 'GA926')}</div>
+              </div>
+            </label>
+          `;
+        }).join('');
+      }
+    }
     const kor = items.filter(x => x.kind === '926-КОР').length;
     const cortes = items.filter(x => x.kind === '926-КОРТЕС').length;
     const sumEl = document.getElementById('xdockSummary');
@@ -2348,10 +2435,13 @@
     }
     if (lastGate) {
       selectedGate = lastGate;
-      document.querySelectorAll('.gate-btn').forEach(b => {
+      const gSel = document.getElementById('wizGateSelect');
+      if (gSel) gSel.value = lastGate;
+      document.querySelectorAll('#gateButtons .gate-btn').forEach(b => {
         b.classList.toggle('active', b.textContent.trim() === lastGate);
       });
     }
+    onZoneChange();
     showToast(lastGate ? `Подставлено: ${lastZone || 'Зона C'}, вор. ${lastGate}` : 'Прошлые ворота ещё не сохранялись');
   }
 
