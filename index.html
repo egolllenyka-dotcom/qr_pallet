@@ -607,7 +607,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v18</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v19</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -765,7 +765,7 @@
         </div>
 
         <div class="row" style="align-items:center;margin-top:10px;">
-          <label style="margin:0;">Ворота (выбираются отдельно)</label>
+          <label style="margin:0;">Ворота (необязательно, отдельно)</label>
           <button type="button" class="chip-btn" style="flex:0 0 auto;" onclick="repeatLastZoneAndGate()">↺ Повторить прошлые</button>
         </div>
         <select id="wizGateSelect" onchange="syncGateButtonsFromSelect()" style="margin-top:4px;">
@@ -1740,7 +1740,6 @@
     if (/зона\s*c|зона\s*с/i.test(baseZoneCheck) && !selectedZoneCLine) {
       return showToast('Выберите линию для Зоны C (Линия 1–6)');
     }
-    if (!selectedGate) return showToast('Выберите ворота (28, 27, 26, 23 или 22)');
     const inpNum = cleanCodeNoSpace(document.getElementById('wizNumber').value);
     if (inpNum) addPoToList(inpNum);
     const poList = selectedPoList.length ? [...selectedPoList] : [];
@@ -2457,7 +2456,11 @@
         b.classList.toggle('active', b.textContent.trim() === lastLine);
       });
     }
-    showToast(lastGate ? `Подставлено: ${lastZone || 'Зона C'}${selectedZoneCLine ? ' • ' + selectedZoneCLine : ''}, вор. ${lastGate}` : 'Прошлые ворота ещё не сохранялись');
+    const parts = [];
+    if (lastZone) parts.push(lastZone);
+    if (selectedZoneCLine) parts.push(selectedZoneCLine);
+    if (lastGate) parts.push('вор. ' + lastGate);
+    showToast(parts.length ? 'Подставлено: ' + parts.join(' • ') : 'Прошлые настройки ещё не сохранялись');
   }
 
 
