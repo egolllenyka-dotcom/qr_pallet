@@ -568,7 +568,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v13</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v14</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -709,7 +709,13 @@
 
       <!-- Шаг 4: Зона C и ворота -->
       <div id="step4Card" class="card hidden">
-        <h3>Шаг 4 — Размещение (Зона и ворота)</h3>
+        <h3>Шаг 4 — Проведение документа (Зона и ворота)</h3>
+        <label>Вид операции (1С)</label>
+        <select id="wizDocType">
+          <option value="Приёмка">Приёмка (+ остаток)</option>
+          <option value="Перемещение">Перемещение (без смены остатка)</option>
+          <option value="Сторно">Сторно (− остаток, только бригадир/координатор)</option>
+        </select>
         <label>Зона хранения</label>
         <select id="wizZone"></select>
 
@@ -936,6 +942,7 @@
     plans: Array.isArray(cachedRefs.plans) ? cachedRefs.plans : [],
     crossdock: Array.isArray(cachedRefs.crossdock) ? cachedRefs.crossdock : [],
     activePallets: (cachedRefs.activePallets && typeof cachedRefs.activePallets === 'object') ? cachedRefs.activePallets : {},
+    stockBalances: (cachedRefs.stockBalances && typeof cachedRefs.stockBalances === 'object') ? cachedRefs.stockBalances : {},
     user: JSON.parse(localStorage.getItem('qr_user') || 'null'),
     queue: JSON.parse(localStorage.getItem('qr_queue') || '[]')
   };
@@ -1106,6 +1113,7 @@
         plans: state.plans,
         crossdock: state.crossdock,
         activePallets: state.activePallets,
+        stockBalances: state.stockBalances,
         ts: Date.now()
       }));
     } catch (e) {}
@@ -1163,6 +1171,7 @@
       if (data.statuses && data.statuses.length) state.statuses = data.statuses;
       if (data.employees && data.employees.length) state.employees = data.employees;
       if (data.activePallets) state.activePallets = data.activePallets;
+      if (data.stockBalances) state.stockBalances = data.stockBalances;
       saveRefsCache();
       renderSelects();
       renderActiveList();
@@ -1353,7 +1362,11 @@
         ? latest.poList.join(', ')
         : formatPoToDisplay(latest.type, latest.number);
       document.getElementById('passDetails').innerHTML = `
-        <b>PO/TO:</b> ${escapeHtml(poListText)}<br>
+        <b>PO/TO:</b> ${escapeHtml(poListText)} ${
+          (latest.number && state.stockBalances && typeof state.stockBalances[latest.number] === 'number')
+            ? `<span class="badge" style="margin-left:4px;">Остаток: ${escapeHtml(String(state.stockBalances[latest.number]))} шт</span>`
+            : ''
+        }<br>
         ${(latest.boxCount || latest.palletCount) ? `<b>Состав:</b> ${escapeHtml(String(latest.boxCount || 0))} кор. / ${escapeHtml(String(latest.palletCount || 0))} пал.<br>` : ''}
         <b>Место:</b> ${escapeHtml(latest.zone || 'Зона C')}${latest.gate ? ' • Ворота ' + escapeHtml(latest.gate) : ''}<br>
         <b>Дата поставки:</b> ${escapeHtml(latest.deliveryDate || '—')}<br>
@@ -1364,6 +1377,8 @@
       document.getElementById('passportCard').classList.remove('hidden');
       setStepHighlight(1);
     } else {
+      const dSel = document.getElementById('wizDocType');
+      if (dSel) dSel.value = 'Приёмка';
       startWizardStep2();
     }
   }
@@ -1632,9 +1647,19 @@
     } catch (e) {}
 
     const prevPallet = state.activePallets[currentQr];
+    const docType = document.getElementById('wizDocType')?.value || 'Приёмка';
+    const tabularLines = poList.map((code, idx) => ({
+      number: code,
+      qtyPcs: idx === 0 ? qtyPcs : 0,
+      boxCount: idx === 0 ? boxCount : 0,
+      palletCount: idx === 0 ? palletCount : 0
+    }));
     const rec = {
       clientTxId: clientTxId,
-      expectedTs: (prevPallet && prevPallet.timestamp) ? String(prevPallet.timestamp) : '',
+      docType: docType,
+      role: state.user ? (state.user.role || '') : '',
+      lines: tabularLines,
+      expectedTs: (docType === 'Приёмка') ? '' : ((prevPallet && prevPallet.timestamp) ? String(prevPallet.timestamp) : ''),
       timestamp: new Date().toISOString(),
       qr: currentQr,
       type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
@@ -1666,6 +1691,10 @@
     const info = p ? `${formatPoToDisplay(p.type, p.number)} (${p.zone || 'Зона C'}${p.gate ? ', вор. ' + p.gate : ''})` : currentQr;
     if (!confirm(`Освободить QR ${currentQr}?\nТекущая запись: ${info}`)) return;
     await pushRecord({
+      clientTxId: `${currentQr}_rel_${Date.now()}`,
+      docType: 'Отгрузка',
+      role: state.user ? (state.user.role || '') : '',
+      expectedTs: (p && p.timestamp) ? String(p.timestamp) : '',
       timestamp: new Date().toISOString(),
       qr: currentQr,
       status: RELEASE_STATUS,
@@ -1773,6 +1802,13 @@
       }
       updateNetworkUI();
     } catch (e) {
+      const msg = String(e && e.message ? e.message : '');
+      logEvent('post_err', msg);
+      if (/уже обновлён|уже занят|закрыт|доступна только/i.test(msg)) {
+        showToast('Проведение отклонено: ' + msg);
+        loadRefs(true);
+        return;
+      }
       state.queue.push(lightRec);
       try { localStorage.setItem('qr_queue', JSON.stringify(state.queue)); } catch (err) {}
       updateNetworkUI();
