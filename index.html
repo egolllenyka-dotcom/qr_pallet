@@ -636,7 +636,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v24</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v25</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -962,7 +962,7 @@
         <div style="margin-top:14px;padding:12px;border-radius:12px;background:var(--card-2);border:1px solid var(--border);">
           <div class="row" style="align-items:center;">
             <h4 style="margin:0;font-size:14px;">Сетевой принтер (Wi-Fi)</h4>
-            <button type="button" class="sec" style="max-width:160px;margin:0;padding:8px 10px;font-size:12px;" onclick="startPrinterQrScanner()">📷 Скан QR принтера</button>
+            <button type="button" class="ok" style="max-width:190px;margin:0;padding:8px 10px;font-size:12px;" onclick="startPrinterQrScanner()">📷 Скан QR и печать</button>
           </div>
           <div id="printerQrReader" style="width:100%;border-radius:10px;overflow:hidden;margin-top:8px;"></div>
           <div class="row" style="margin-top:6px;">
@@ -975,7 +975,7 @@
               <input id="printerPort" type="number" value="9100" onchange="savePrinterSettings()" />
             </div>
           </div>
-          <div class="hint" id="printerStatusText">По умолчанию вшит HP Jetdirect: 10.145.6.244:9100 (NPI07FBB6)</div>
+          <div class="hint" id="printerStatusText">Наведите камеру на QR принтера — IP сохранится и сразу отправит текущие QR-этикетки на печать.</div>
           <div class="row" style="margin-top:8px;">
             <button type="button" class="sec" onclick="testPrintToIp()">⚡ Тест на IP</button>
             <button type="button" class="sec" onclick="generatePrinterBadgeQr()">QR для этого принтера</button>
@@ -2962,6 +2962,8 @@
         document.getElementById('printerIp').value = parsed.ip;
         document.getElementById('printerPort').value = parsed.port;
         savePrinterSettings();
+        showToast(`Принтер ${parsed.ip}:${parsed.port} найден — отправляю на печать...`);
+        printCurrentAreaAfterScan(parsed.ip, parsed.port);
       });
     } catch (e) {
       showToast('Нет доступа к камере');
@@ -2976,6 +2978,33 @@
     area.innerHTML = '';
     addQrTile(area, `PRN:${ip}:${port}`, `<b>Принтер Wi-Fi</b><br>${escapeHtml(ip)}:${escapeHtml(port)}`);
     showToast('QR принтера создан — можно распечатать и наклеить на принтер');
+  }
+
+  async function printCurrentAreaAfterScan(ip, port) {
+    const area = document.getElementById('printArea');
+    const el = document.getElementById('printerStatusText');
+    applyPrintFormat();
+
+    if (!area || !area.children.length) {
+      if (el) el.textContent = `Принтер ${ip}:${port} выбран, но QR-этикетки ещё не сгенерированы. Нажмите «Сделать QR паллет» и печатайте.`;
+      showToast('Сначала нажмите «Сделать QR паллет»');
+      return;
+    }
+
+    const tiles = Array.from(area.querySelectorAll('.qr-tile')).map(t => t.innerText.replace(/\s+/g, ' ').trim());
+    const rawPayload = tiles.join('\n') + `\nPRINTER: ${ip}:${port}\n\f`;
+
+    try {
+      await fetch(`http://${ip}:${port}`, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: rawPayload
+      });
+      if (el) el.textContent = `Отправлено на ${ip}:${port} (${tiles.length} этикеток). Если браузер не пропустил — откроется системная печать.`;
+    } catch (e) {
+      if (el) el.textContent = `Прямой запрос к ${ip}:${port} заблокирован браузером (HTTPS). Открываю системную печать...`;
+      setTimeout(() => window.print(), 250);
+    }
   }
 
   async function testPrintToIp() {
