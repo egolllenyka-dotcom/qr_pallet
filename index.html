@@ -3,310 +3,119 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>Склад — QR-трекер паллет</title>
+  <title>Склад — QR-трекер паллет (v28)</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
-      --bg: #070b14;
-      --bg-glow: radial-gradient(circle at 20% 0%, rgba(59,130,246,0.16), transparent 42%),
-                 radial-gradient(circle at 85% 10%, rgba(16,185,129,0.10), transparent 38%);
-      --card: rgba(20, 29, 47, 0.88);
-      --card-2: rgba(11, 18, 32, 0.92);
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #3b82f6;
-      --accent-2: #60a5fa;
       --ok: #10b981;
       --warn: #f59e0b;
       --err: #ef4444;
-      --border: rgba(148, 163, 184, 0.16);
-      --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      --border: #334155;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-      background-color: var(--bg);
-      background-image: var(--bg-glow);
-      background-attachment: fixed;
+      font-family: Inter, system-ui, -apple-system, Arial, sans-serif;
+      background: var(--bg);
       color: var(--text);
       padding-bottom: 84px;
-      -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 12px; }
     .hidden { display: none !important; }
     .card {
       background: var(--card);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
     }
-    h2, h3 {
-      margin: 0 0 12px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin: 10px 0 5px;
-    }
+    h2, h3 { margin: 0 0 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
     input, select, button, textarea {
       width: 100%;
-      max-width: 100%;
-      padding: 12px 13px;
-      border-radius: 12px;
+      padding: 11px 12px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--card-2);
       color: var(--text);
       font-size: 15px;
       font-family: inherit;
-      transition: border-color 0.15s ease, transform 0.08s ease, box-shadow 0.15s ease;
-    }
-    input:focus, select:focus, textarea:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-    input[type="file"] {
-      padding: 9px;
-      font-size: 13px;
-      border-style: dashed;
-      border-color: rgba(96, 165, 250, 0.45);
     }
     button {
-      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      background: var(--accent);
       border: none;
-      color: #fff;
       font-weight: 700;
       cursor: pointer;
       margin-top: 8px;
-      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
     }
-    button:active { transform: scale(0.98); }
-    button.ok {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #03261a;
-      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.28);
-    }
-    button.sec {
-      background: rgba(51, 65, 85, 0.72);
-      color: var(--text);
-      border: 1px solid var(--border);
-      box-shadow: none;
-    }
-    button.err {
-      background: linear-gradient(135deg, #ef4444, #dc2626);
-      color: #fff;
-      box-shadow: 0 6px 16px rgba(239, 68, 68, 0.25);
-    }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; }
-    .row > * { flex: 1 1 140px; min-width: 0; }
-    .row-nowrap { display: flex; gap: 8px; align-items: stretch; }
-    .row-nowrap > * { flex: 1; min-width: 0; }
-    .add-btn-fixed {
-      flex: 0 0 auto !important;
-      width: auto !important;
-      min-width: 112px;
-      white-space: nowrap;
-      margin-top: 0;
-    }
-    .qty-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 10px;
-    }
-    .qty-summary {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 8px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      font-size: 13px;
-    }
-    .photo-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .photo-thumb-wrap {
-      position: relative;
-      border-radius: 10px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      aspect-ratio: 4 / 3;
-    }
-    .photo-thumb-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .photo-thumb-idx {
-      position: absolute;
-      left: 6px;
-      bottom: 6px;
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: rgba(7, 11, 20, 0.82);
-      color: #f8fafc;
-      font-size: 10px;
-      font-weight: 700;
-    }
-    .photo-thumb-del {
-      position: absolute;
-      right: 4px;
-      top: 4px;
-      width: 24px !important;
-      height: 24px;
-      padding: 0 !important;
-      margin: 0 !important;
-      border-radius: 999px;
-      font-size: 13px;
-      line-height: 1;
-      background: rgba(239, 68, 68, 0.92) !important;
-      box-shadow: none !important;
-    }
-    .photo-counter {
-      font-size: 12px;
-      color: #6ee7b7;
-      font-weight: 700;
-      margin-top: 8px;
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(3, 7, 18, 0.78);
-      backdrop-filter: blur(8px);
-      z-index: 120;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
-    .modal-card {
-      width: 100%;
-      max-width: 460px;
-      background: #141d2f;
-      border: 1px solid rgba(96, 165, 250, 0.45);
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-    }
+    button.ok { background: var(--ok); color: #052e16; }
+    button.sec { background: #334155; color: var(--text); }
+    button.err { background: var(--err); color: #fff; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
     .gates {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-      margin-top: 8px;
+      gap: 6px;
+      margin-top: 6px;
     }
     .gate-btn {
       margin: 0;
-      padding: 14px 4px;
+      padding: 12px 4px;
       background: var(--card-2);
       border: 1px solid var(--border);
       color: var(--text);
-      font-size: 16px;
-      font-weight: 800;
-      border-radius: 12px;
-      box-shadow: none;
+      font-size: 15px;
+      font-weight: 700;
     }
     .gate-btn.active {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #03261a;
+      background: var(--ok);
+      color: #052e16;
       border-color: var(--ok);
-      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);
     }
     .steps {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      margin-bottom: 12px;
+      gap: 4px;
+      margin-bottom: 10px;
     }
     .step-pill {
       text-align: center;
       font-size: 11px;
-      font-weight: 700;
-      padding: 8px 4px;
-      border-radius: 10px;
+      padding: 6px 4px;
+      border-radius: 8px;
       background: var(--card-2);
       color: var(--muted);
       border: 1px solid var(--border);
-      transition: all 0.2s ease;
     }
-    .step-pill.active {
-      background: linear-gradient(135deg, #3b82f6, #2563eb);
-      color: #fff;
-      border-color: transparent;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-    }
-    .step-pill.done {
-      background: rgba(16, 185, 129, 0.16);
-      color: #6ee7b7;
-      border-color: rgba(16, 185, 129, 0.45);
-    }
+    .step-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+    .step-pill.done { background: rgba(16,185,129,.2); color: #6ee7b7; border-color: var(--ok); }
     .photo-preview {
       width: 100%;
-      max-height: 290px;
+      max-height: 280px;
       object-fit: cover;
-      border-radius: 12px;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      margin-top: 10px;
-    }
-    .pass-gallery {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .pass-gallery-item {
-      position: relative;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-    }
-    .pass-gallery-item img {
-      width: 100%;
-      height: 150px;
-      object-fit: cover;
-      display: block;
-      cursor: pointer;
-    }
-    .pass-gallery-cap {
-      display: block;
-      padding: 5px 8px;
-      font-size: 11px;
-      color: var(--muted);
-      text-decoration: none;
-      background: rgba(11, 18, 32, 0.92);
+      margin-top: 8px;
     }
     .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 4px 10px;
+      display: inline-block;
+      padding: 3px 8px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      background: rgba(59, 130, 246, 0.18);
-      border: 1px solid rgba(96, 165, 250, 0.3);
+      background: rgba(59,130,246,.2);
       color: #93c5fd;
-      white-space: nowrap;
     }
+    .badge.ok { background: rgba(16,185,129,.2); color: #6ee7b7; }
+    .badge.warn { background: rgba(245,158,11,.2); color: #fde68a; }
     .hint {
       font-size: 12px;
       color: var(--muted);
@@ -314,168 +123,117 @@
       line-height: 1.45;
     }
     .warn-box {
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.5);
+      background: rgba(245,158,11,.14);
+      border: 1px solid var(--warn);
       color: #fde68a;
-      border-radius: 12px;
-      padding: 10px 12px;
+      border-radius: 10px;
+      padding: 9px 11px;
       font-size: 13px;
-      margin-top: 10px;
+      margin-top: 8px;
     }
+    .wmsx-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (min-width: 600px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .kpi-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .prog-wrap {
+      width: 100%;
+      height: 8px;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .prog-bar {
+      height: 100%;
+      background: var(--warn);
+      transition: width 0.25s ease;
+    }
+    .prog-bar.done { background: var(--ok); }
     .tabs {
       position: fixed;
       left: 0; right: 0; bottom: 0;
       display: flex;
-      background: rgba(7, 11, 20, 0.94);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: #0b1220;
       border-top: 1px solid var(--border);
       z-index: 50;
-      padding-bottom: env(safe-area-inset-bottom, 0);
     }
     .tabs button {
       margin: 0;
       border-radius: 0;
       background: transparent;
       color: var(--muted);
-      padding: 9px 2px 8px;
-      font-size: 10px;
-      font-weight: 600;
-      line-height: 1.15;
-      flex: 1 1 0;
-      min-width: 0;
+      padding: 8px 2px;
+      font-size: 11px;
+      flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      box-shadow: none;
+      gap: 2px;
     }
-    .tabs button.active {
-      color: #fff;
-      border-top: 2px solid var(--accent-2);
-      background: linear-gradient(180deg, rgba(59,130,246,0.12), transparent);
-    }
-    .lightbox {
-      position: fixed;
-      inset: 0;
-      background: rgba(3, 7, 18, 0.94);
-      z-index: 200;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
-    .lightbox-stage {
-      width: 100%;
-      max-width: 680px;
-      height: 72vh;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(7, 11, 20, 0.85);
-      touch-action: none;
-      position: relative;
-    }
-    .lightbox img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      border-radius: 10px;
-      transform-origin: center center;
-      transition: transform 0.08s ease-out;
-      user-select: none;
-      -webkit-user-drag: none;
-      cursor: grab;
-    }
-    .lightbox img.dragging {
-      cursor: grabbing;
-      transition: none;
-    }
-    .lightbox-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-      width: 100%;
-      max-width: 560px;
-    }
-    .lightbox-bar button {
-      flex: 1 1 56px;
-      margin-top: 0;
-      padding: 10px 8px;
-      font-size: 13px;
-    }
-    .lightbox-cap {
-      color: var(--muted);
-      font-size: 13px;
-      margin-bottom: 8px;
-    }
+    .tabs button.active { color: #fff; border-top: 2px solid var(--accent); }
     .toast {
       position: fixed;
       left: 50%; transform: translateX(-50%);
       bottom: 78px;
-      background: rgba(15, 23, 42, 0.96);
+      background: #0b1220;
       border: 1px solid var(--accent);
       color: #fff;
-      padding: 11px 16px;
-      border-radius: 12px;
+      padding: 10px 16px;
+      border-radius: 10px;
       font-size: 13px;
-      font-weight: 600;
       z-index: 100;
       display: none;
       max-width: 92vw;
-      box-shadow: var(--shadow);
     }
-    #reader, #poReader {
-      width: 100%;
-      border-radius: 12px;
-      overflow: hidden;
-      margin-top: 8px;
-      border: 1px solid var(--border);
-    }
+    #reader, #poReader { width: 100%; border-radius: 10px; overflow: hidden; margin-top: 8px; }
     .pallet-item {
       border-bottom: 1px solid var(--border);
-      padding: 12px 6px;
+      padding: 10px 0;
       cursor: pointer;
-      border-radius: 8px;
-      transition: background 0.12s ease;
     }
-    .pallet-item:hover { background: rgba(59, 130, 246, 0.08); }
     .pallet-item:last-child { border-bottom: none; }
-    .nav-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      vertical-align: middle;
-    }
     .filter-chips {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-top: 10px;
+      margin-top: 8px;
     }
     .chip-btn {
       width: auto;
       margin: 0;
-      padding: 7px 12px;
+      padding: 6px 10px;
       font-size: 12px;
       border-radius: 999px;
       background: var(--card-2);
       border: 1px solid var(--border);
       color: var(--muted);
       font-weight: 600;
-      box-shadow: none;
     }
     .chip-btn.active {
-      background: rgba(59, 130, 246, 0.22);
+      background: rgba(59,130,246,.22);
       border-color: var(--accent);
       color: #fff;
     }
@@ -483,30 +241,30 @@
       width: 68px;
       height: 68px;
       object-fit: cover;
-      border-radius: 10px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       flex: 0 0 68px;
       background: var(--card-2);
     }
     .search-row {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
     }
     .xdock-box {
       background: var(--card-2);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
-      margin-top: 10px;
-      max-height: 420px;
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 8px;
+      max-height: 260px;
       overflow-y: auto;
     }
     .xdock-item {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 8px;
+      padding: 8px 6px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
     }
@@ -519,44 +277,16 @@
     }
     .xdock-tag {
       display: inline-block;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 6px;
       font-size: 11px;
       font-weight: 700;
-      background: rgba(245, 158, 11, 0.18);
+      background: rgba(245,158,11,.2);
       color: #fde68a;
     }
     .xdock-tag.cortes {
-      background: rgba(16, 185, 129, 0.18);
+      background: rgba(16,185,129,.2);
       color: #6ee7b7;
-    }
-    .multi-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    .po-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
-      border-radius: 999px;
-      background: rgba(59, 130, 246, 0.2);
-      border: 1px solid rgba(96, 165, 250, 0.55);
-      color: #e2e8f0;
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .po-chip button {
-      width: auto;
-      margin: 0;
-      padding: 0 4px;
-      background: transparent;
-      color: #fca5a5;
-      font-size: 15px;
-      line-height: 1;
-      box-shadow: none;
     }
     .qr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
     .qr-tile {
@@ -571,49 +301,10 @@
     }
     .qr-tile .qr-box { display: flex; justify-content: center; margin: 4px 0; }
     @media print {
-      body { background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; }
+      body { background: #fff; padding: 0; }
       .no-print { display: none !important; }
-      .card { border: none !important; background: #fff !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
-      .wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
-
-      /* Режим термоэтикетки: 1 QR = 1 этикетка */
-      body.print-thermal .qr-grid {
-        display: block !important;
-        margin: 0 !important;
-      }
-      body.print-thermal .qr-tile {
-        width: var(--label-w, 58mm) !important;
-        height: var(--label-h, 70mm) !important;
-        border: none !important;
-        border-radius: 0 !important;
-        padding: 2.5mm !important;
-        margin: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 1.5mm !important;
-        page-break-after: always !important;
-        break-after: page !important;
-        overflow: hidden !important;
-      }
-      body.print-thermal .qr-tile:last-child {
-        page-break-after: auto !important;
-        break-after: auto !important;
-      }
-      body.print-thermal .qr-tile .qr-box img,
-      body.print-thermal .qr-tile .qr-box canvas {
-        width: var(--label-qr, 40mm) !important;
-        height: var(--label-qr, 40mm) !important;
-      }
-      body.print-thermal .qr-tile b {
-        font-size: var(--label-font, 14pt) !important;
-        line-height: 1.1 !important;
-      }
-      body.print-thermal .qr-tile > div:last-child {
-        font-size: var(--label-cap-font, 9pt) !important;
-        line-height: 1.2 !important;
-      }
+      .card { border: none; background: #fff; padding: 0; margin: 0; }
+      .wrap { max-width: none; padding: 0; }
     }
   </style>
 </head>
@@ -636,13 +327,10 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v27</span>
+          <b id="userLabel">—</b>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
-        <div style="display:flex;gap:6px;flex:0 0 auto;">
-          <button class="sec" style="width:auto;padding:8px 10px;margin:0;font-size:12px;" onclick="showDiagnostics()">Лог</button>
-          <button class="sec" style="width:auto;padding:8px 12px;margin:0;font-size:12px;" onclick="syncQueue()">Синхр.</button>
-        </div>
+        <button class="sec" style="max-width:130px;margin:0;" onclick="syncQueue()">Синхр.</button>
       </div>
     </div>
 
@@ -655,7 +343,6 @@
         <div id="st4" class="step-pill">4. Ворота</div>
       </div>
 
-      <!-- Шаг 1: Скан QR паллета -->
       <div id="step1Card" class="card">
         <h3>Шаг 1 — Сканируйте QR паллета</h3>
         <div id="reader"></div>
@@ -670,41 +357,31 @@
         </div>
       </div>
 
-      <!-- Паспорт QR -->
       <div id="passportCard" class="card hidden">
         <div class="row" style="align-items:center;">
           <h3 id="passQrTitle" style="margin:0;">PAL-0001</h3>
           <span id="passStatusBadge" class="badge">—</span>
         </div>
         <div id="passDetails" style="font-size:14px;margin:8px 0;line-height:1.5;"></div>
-        <div id="passSinglePhotoBox" class="hidden" style="position:relative;margin-top:10px;">
-          <img id="passPhoto" class="photo-preview" alt="Фото паллета" style="margin-top:0;cursor:zoom-in;" onclick="openLightbox(0)" />
-          <button type="button" class="photo-thumb-del" style="width:auto !important;height:auto;padding:5px 10px !important;border-radius:10px;font-size:12px;" onclick="deletePassportPhoto(0)">🗑 Удалить</button>
-        </div>
-        <div id="passGallery" class="pass-gallery hidden"></div>
+        <img id="passPhoto" class="photo-preview hidden" alt="Фото паллета" />
         <div class="row" style="margin-top:10px;">
-          <button class="ok" onclick="startMoveMode()">🔄 Переместить / Обновить</button>
+          <button class="ok" onclick="startWizardStep2()">Обновить / Переместить</button>
           <button class="err" onclick="releaseCurrentQr()">Освободить QR</button>
         </div>
         <button class="sec" onclick="resetToStep1()">← Назад к скану</button>
       </div>
 
-      <!-- Шаг 2: Фото паллета -->
       <div id="step2Card" class="card hidden">
         <h3>Шаг 2 — Фото паллета (<span id="wizQrLabel2"></span>)</h3>
-        <div id="photoReqBanner" class="warn-box hidden"></div>
-        <div class="hint">Сделайте фото по количеству коробов/паллет (кадры автоматически сожмутся перед отправкой).</div>
-        <input id="photoInput" type="file" accept="image/*" capture="environment" multiple onchange="handlePhotoSelected(this)" />
-        <div id="photoCounter" class="photo-counter">Фото: 0 / 0 шт</div>
-        <div id="photoStrip" class="photo-strip"></div>
-        <button type="button" id="clearPhotoBtn" class="sec hidden" onclick="clearSelectedPhoto()">Очистить все фото</button>
+        <div class="hint">Сфотографируйте паллет (1 кадр, автоматически сожмётся перед отправкой).</div>
+        <input id="photoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(this)" />
+        <img id="photoPreview" class="photo-preview hidden" alt="Предпросмотр" />
         <div class="row" style="margin-top:10px;">
           <button class="sec" onclick="resetToStep1()">← Шаг 1</button>
           <button class="ok" onclick="goStep3()">Далее: PO/TO →</button>
         </div>
       </div>
 
-      <!-- Шаг 3: Привязка PO / TO и учёт штрих-кода этикетки -->
       <div id="step3Card" class="card hidden">
         <h3>Шаг 3 — Привяжите PO или TO</h3>
         <div id="poReader"></div>
@@ -717,58 +394,45 @@
         <input id="planSearch" placeholder="Например: TO051495033 или 16.12.2026" oninput="filterPlanSelect()" />
         <select id="planSelect" onchange="applyPlanSelection()"></select>
 
-        <div class="row" style="margin-top:6px;">
-          <div style="flex:0 0 105px;">
+        <div class="row">
+          <div>
             <label>Тип</label>
             <select id="wizType">
-              <option value="TO">TO</option>
               <option value="PO">PO</option>
-            </select>
-          </div>
-          <div style="flex:1 1 200px;">
-            <label>Номер PO / TO (можно несколько)</label>
-            <div class="row-nowrap">
-              <input id="wizNumber" placeholder="TO051495033" oninput="autoDetectType()" onkeydown="if(event.key==='Enter'){event.preventDefault();addPoToListFromInput();}" />
-              <button type="button" class="add-btn-fixed" onclick="addPoToListFromInput()">+ Добавить</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="selectedPoChips" class="multi-tags"></div>
-        <div class="hint">Первый номер (★) — основной PO/TO паллета, остальные добавляются рядом в список.</div>
-
-        <div class="row" style="margin-top:10px;align-items:end;">
-          <div>
-            <label>Что считаем (1 ед. = шт)</label>
-            <select id="wizUnitMode" onchange="syncQtyWithUnits('mode')">
-              <option value="boxes">Короба (= шт)</option>
-              <option value="pallets">Паллеты (= шт)</option>
+              <option value="TO">TO</option>
             </select>
           </div>
           <div>
-            <label>Количество (шт)</label>
-            <input id="wizQtyPcs" type="number" min="0" inputmode="numeric" placeholder="Например: 10" oninput="syncQtyWithUnits('pcs')" />
+            <label>Номер PO / TO</label>
+            <input id="wizNumber" placeholder="TO051495033" oninput="autoDetectType(); renderStep3WmsxCard();" />
           </div>
         </div>
-
-        <div class="qty-row">
-          <div>
-            <label>Коробов под PO/TO</label>
-            <input id="wizBoxCount" type="number" min="0" inputmode="numeric" placeholder="0" oninput="syncQtyWithUnits('boxes')" />
-          </div>
-          <div>
-            <label>Паллет под PO/TO</label>
-            <input id="wizPalletCount" type="number" min="0" inputmode="numeric" placeholder="0" oninput="syncQtyWithUnits('pallets')" />
-          </div>
-        </div>
-
-        <div class="qty-summary">
-          <span id="qtySummaryText">Итого: 0 шт • Фото: 0 шт</span>
-          <button type="button" class="chip-btn active" onclick="applyEqualUnits()">Равно кол-ву шт</button>
-        </div>
-
         <label>Дата поставки</label>
         <input id="wizDate" type="date" />
+
+        <div id="step3WmsxCard" class="wmsx-box hidden"></div>
+
+        <div class="card" style="background:var(--card-2);margin-top:10px;padding:10px;">
+          <div class="row" style="align-items:center;">
+            <b style="font-size:13px;">Кроссдок на паллете (926-КОР / 926-КОРТЕС)</b>
+            <span id="xdockSelectedCount" class="badge">Выбрано: 0</span>
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <div>
+              <label style="margin-top:0;">Дата прихода</label>
+              <input id="step3XdockDate" type="date" onchange="syncXdockDateFromStep3()" />
+            </div>
+            <div>
+              <label style="margin-top:0;">Вид поставки</label>
+              <select id="step3XdockKind" onchange="renderStep3CrossdockList()">
+                <option value="ALL">Все (КОР + КОРТЕС)</option>
+                <option value="926-КОР">926-КОР</option>
+                <option value="926-КОРТЕС">926-КОРТЕС</option>
+              </select>
+            </div>
+          </div>
+          <div id="step3XdockList" class="xdock-box"></div>
+        </div>
 
         <div id="barcodeNotice" class="warn-box hidden"></div>
 
@@ -778,37 +442,12 @@
         </div>
       </div>
 
-      <!-- Шаг 4: Зона C и ворота -->
       <div id="step4Card" class="card hidden">
-        <h3>Шаг 4 — Проведение документа (Зона и ворота)</h3>
-        <div id="moveModeBanner" class="warn-box hidden" style="border-color:rgba(16,185,129,0.55);background:rgba(16,185,129,0.14);color:#a7f3d0;"></div>
+        <h3>Шаг 4 — Размещение (Зона и ворота)</h3>
         <label>Зона хранения</label>
-        <select id="wizZone" onchange="onZoneChange()"></select>
+        <select id="wizZone"></select>
 
-        <div id="zoneCLinesBox" class="hidden" style="margin-top:8px;">
-          <label>Линия Зоны C (6 линий)</label>
-          <div class="gates" id="zoneCLineButtons" style="grid-template-columns:repeat(3,1fr);">
-            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 1', this)">Линия 1</button>
-            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 2', this)">Линия 2</button>
-            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 3', this)">Линия 3</button>
-            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 4', this)">Линия 4</button>
-            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 5', this)">Линия 5</button>
-            <button type="button" class="gate-btn" onclick="selectZoneCLine('Линия 6', this)">Линия 6</button>
-          </div>
-        </div>
-
-        <div class="row" style="align-items:center;margin-top:10px;">
-          <label style="margin:0;">Ворота (необязательно, отдельно)</label>
-          <button type="button" class="chip-btn" style="flex:0 0 auto;" onclick="repeatLastZoneAndGate()">↺ Повторить прошлые</button>
-        </div>
-        <select id="wizGateSelect" onchange="syncGateButtonsFromSelect()" style="margin-top:4px;">
-          <option value="">— выберите ворота —</option>
-          <option value="28">Ворота 28</option>
-          <option value="27">Ворота 27</option>
-          <option value="26">Ворота 26</option>
-          <option value="23">Ворота 23</option>
-          <option value="22">Ворота 22</option>
-        </select>
+        <label>Ворота</label>
         <div class="gates" id="gateButtons">
           <button type="button" class="gate-btn" onclick="selectGate('28', this)">28</button>
           <button type="button" class="gate-btn" onclick="selectGate('27', this)">27</button>
@@ -830,6 +469,46 @@
       </div>
     </section>
 
+    <!-- Отдельная вкладка: Сводка WMSX (сколько и чего) -->
+    <section id="wmsxView" class="hidden card">
+      <div class="row" style="align-items:center;">
+        <div>
+          <h3 style="margin:0;">📊 Сводка WMSX</h3>
+          <div id="wmsxUpdatedAt" class="hint" style="margin-top:2px;">Обновлено: —</div>
+        </div>
+        <button class="sec" style="max-width:130px;margin:0;" onclick="loadRefs(true)">Обновить</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Всего поставок</div>
+          <div id="wmsxKpiTotal" class="kpi-val">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">В работе (1–99%)</div>
+          <div id="wmsxKpiActive" class="kpi-val" style="color:#fde68a;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Принято (100%)</div>
+          <div id="wmsxKpiDone" class="kpi-val" style="color:#6ee7b7;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Осталось принять</div>
+          <div id="wmsxKpiRemain" class="kpi-val" style="color:#93c5fd;">0</div>
+        </div>
+      </div>
+
+      <input id="wmsxSearch" placeholder="Фильтр по PO/TO, поставщику или статусу..." oninput="renderWmsxView()" style="margin-top:10px;" />
+
+      <div class="filter-chips" id="wmsxFilterChips">
+        <button type="button" class="chip-btn active" data-wmsx="all" onclick="setWmsxFilter('all', this)">Все</button>
+        <button type="button" class="chip-btn" data-wmsx="remain" onclick="setWmsxFilter('remain', this)">Только с остатком</button>
+        <button type="button" class="chip-btn" data-wmsx="done" onclick="setWmsxFilter('done', this)">100% / Закрыто</button>
+      </div>
+
+      <div id="wmsxList" style="margin-top:10px;"></div>
+    </section>
+
     <!-- Вкладка 2: В работе -->
     <section id="listView" class="hidden card">
       <div class="row" style="align-items:center;">
@@ -839,24 +518,14 @@
       <div id="activeList"></div>
     </section>
 
-    <!-- Поиск паллет (лупа + паллет) -->
+    <!-- Поиск паллет -->
     <section id="searchView" class="hidden card">
       <div class="row" style="align-items:center;">
-        <h3 style="margin:0;display:flex;align-items:center;gap:8px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="14" width="14" height="4" rx="1"/>
-            <path d="M4 18v2M14 18v2M4 14v-3h10v3"/>
-            <circle cx="17.5" cy="8.5" r="4.5"/>
-            <path d="m21 12 1.5 1.5"/>
-          </svg>
-          Поиск паллет
-        </h3>
+        <h3 style="margin:0;">🔎 Поиск паллет</h3>
         <button class="sec" style="max-width:120px;margin:0;" onclick="clearSearchFilters()">Сброс</button>
       </div>
-
       <label>QR, номер PO/TO, сотрудник, дата или комментарий</label>
       <input id="searchQuery" placeholder="PAL-0001, TO051495033, Приемщик..." oninput="renderSearchResults()" />
-
       <div class="row" style="margin-top:6px;">
         <div>
           <label>Зона</label>
@@ -874,28 +543,22 @@
           </select>
         </div>
       </div>
-
       <div class="filter-chips" id="searchPhotoChips">
         <button type="button" class="chip-btn active" data-photo="all" onclick="setPhotoFilter('all', this)">Все</button>
         <button type="button" class="chip-btn" data-photo="with" onclick="setPhotoFilter('with', this)">Только с фото</button>
         <button type="button" class="chip-btn" data-photo="without" onclick="setPhotoFilter('without', this)">Без фото</button>
       </div>
-
       <div id="searchCount" class="hint" style="margin-top:10px;">Найдено: 0</div>
       <div id="searchResults"></div>
     </section>
 
-    <!-- Кроссдок по датам (926-КОР и 926-КОРТЕС) -->
+    <!-- Кроссдок по датам -->
     <section id="crossdockView" class="hidden card">
       <div class="row" style="align-items:center;">
         <h3 style="margin:0;">Кроссдок по датам</h3>
         <button class="sec" style="max-width:120px;margin:0;" onclick="clearXdockSelection()">Снять выбор</button>
       </div>
-      <div class="hint">Отметьте TO, которые лежат на паллете, затем нажмите «Привязать к текущему QR» (или сначала отсканируйте QR на вкладке «Скан»).</div>
-
-      <label>Поиск по PO / TO или поставщику</label>
-      <input id="xdockSearch" placeholder="Например: TO051495033, PO03533435, БАБОР..." oninput="renderCrossdockTab()" />
-
+      <div class="hint">Отметьте TO, которые лежат на паллете, затем нажмите «Привязать к текущему QR».</div>
       <div class="row" style="margin-top:6px;">
         <div>
           <label>Дата прихода (GA926)</label>
@@ -910,44 +573,22 @@
           </select>
         </div>
       </div>
-
       <div class="filter-chips" style="margin-top:8px;">
         <button type="button" class="chip-btn" onclick="setXdockDateOffset(-1)">Вчера</button>
         <button type="button" class="chip-btn" onclick="setXdockDateOffset(0)">Сегодня</button>
-        <button type="button" class="chip-btn" onclick="setXdockDate('') ">Все даты</button>
+        <button type="button" class="chip-btn" onclick="setXdockDate('')">Все даты</button>
       </div>
-
       <div id="xdockSummary" class="hint" style="margin-top:10px;">—</div>
       <div id="xdockTabList" class="xdock-box" style="max-height:380px;"></div>
-
       <button class="ok" style="margin-top:10px;" onclick="applySelectedXdockToWizard()">
         ✅ Привязать выбранные TO (<span id="xdockBtnCount">0</span>) к паллету
       </button>
     </section>
 
-    <!-- Вкладка 3: Печать QR с автодатой -->
+    <!-- Печать QR -->
     <section id="printView" class="hidden card">
       <div class="no-print">
         <h3>Печать QR-кодов (А4)</h3>
-        <div class="row">
-          <div>
-            <label>Формат печати</label>
-            <select id="printFormat" onchange="onPrintFormatChange()">
-              <option value="58x70" selected>Термоэтикетка 58×70 мм (как на фото)</option>
-              <option value="58x60">Термоэтикетка 58×60 мм</option>
-              <option value="58x40">Термоэтикетка 58×40 мм</option>
-              <option value="75x120">Термоэтикетка 75×120 мм</option>
-              <option value="100x70">Термоэтикетка 100×70 мм</option>
-              <option value="100x150">Термоэтикетка 100×150 мм</option>
-              <option value="custom">Свой размер (мм)</option>
-              <option value="a4">Лист А4 (сетка 3×N)</option>
-            </select>
-          </div>
-        </div>
-        <div id="customSizeRow" class="row hidden">
-          <div><label>Ширина (мм)</label><input id="labelW" type="number" value="58" min="20" max="210" oninput="applyPrintFormat()" /></div>
-          <div><label>Высота (мм)</label><input id="labelH" type="number" value="70" min="20" max="297" oninput="applyPrintFormat()" /></div>
-        </div>
         <div class="row">
           <div><label>Префикс</label><input id="qrPrefix" value="PAL-" /></div>
           <div><label>С номера</label><input id="qrFrom" type="number" value="1" /></div>
@@ -957,7 +598,7 @@
           <button onclick="generatePalletQRs()">Сделать QR паллет</button>
           <button class="sec" onclick="generateZoneQRs()">Сделать QR зон</button>
         </div>
-        <button class="ok" onclick="applyPrintFormat(); window.print();">🖨️ Печать / Сохранить PDF</button>
+        <button class="ok" onclick="window.print()">🖨️ Печать / Сохранить PDF</button>
       </div>
       <div id="printArea" class="qr-grid"></div>
     </section>
@@ -965,65 +606,14 @@
 </div>
 
 <nav id="bottomTabs" class="tabs hidden no-print">
-  <button class="active" onclick="switchTab('scanView', this)">📷 Скан</button>
-  <button onclick="switchTab('listView', this)">📋 Работа</button>
-  <button onclick="switchTab('crossdockView', this)">📦 Крос.</button>
-  <button onclick="switchTab('searchView', this)">
-    <span class="nav-icon" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2" y="14" width="13" height="3.5" rx="0.8"/>
-        <path d="M4 17.5V20M13 17.5V20M4 14v-2.5h9V14"/>
-        <circle cx="17.5" cy="8.5" r="4"/>
-        <path d="m20.5 11.5 2 2"/>
-      </svg>
-    </span>
-    <span>Поиск</span>
-  </button>
-  <button onclick="switchTab('printView', this)">🖨️ Печать QR</button>
-  <button onclick="logout()">🚪 Выход</button>
+  <button class="active" onclick="switchTab('scanView', this)">📷<span>Скан</span></button>
+  <button onclick="switchTab('wmsxView', this)">📊<span>WMSX</span></button>
+  <button onclick="switchTab('listView', this)">📋<span>В работе</span></button>
+  <button onclick="switchTab('crossdockView', this)">📦<span>Крос.</span></button>
+  <button onclick="switchTab('searchView', this)">🔎<span>Поиск</span></button>
+  <button onclick="switchTab('printView', this)">🖨️<span>QR</span></button>
+  <button onclick="logout()">🚪<span>Выход</span></button>
 </nav>
-
-<div id="photoGateModal" class="modal-backdrop hidden">
-  <div class="modal-card">
-    <h3 style="margin-bottom:6px;">Нужно фото по количеству</h3>
-    <div class="hint" style="margin-top:0;">Перед переходом на Шаг 4 укажите, сколько коробов или паллет на паллете — столько фотографий потребуется.</div>
-    <div class="row" style="margin-top:10px;">
-      <div>
-        <label>Единица учёта</label>
-        <select id="gateUnitMode" onchange="syncGateQtyInputs('mode')">
-          <option value="boxes">Короба (= шт)</option>
-          <option value="pallets">Паллеты (= шт)</option>
-        </select>
-      </div>
-      <div>
-        <label>Количество (шт)</label>
-        <input id="gateQtyInput" type="number" min="1" inputmode="numeric" placeholder="Например: 3" oninput="syncGateQtyInputs('qty')" />
-      </div>
-    </div>
-    <div id="gatePhotoStatus" class="photo-counter">Загружено фото: 0 шт</div>
-    <div class="row" style="margin-top:12px;">
-      <button type="button" class="sec" onclick="closePhotoGateModal()">Отмена</button>
-      <button type="button" onclick="takePhotoFromGateModal()">📷 Сделать фото</button>
-      <button type="button" class="ok" onclick="confirmPhotoGateAndGoStep4()">В Шаг 4 →</button>
-    </div>
-  </div>
-</div>
-
-<div id="lightboxModal" class="lightbox hidden" onclick="if(event.target===this)closeLightbox()">
-  <div id="lightboxCap" class="lightbox-cap">1 / 1 • 100%</div>
-  <div class="lightbox-stage" id="lightboxStage" onclick="if(event.target===this)closeLightbox()">
-    <img id="lightboxImg" src="" alt="Просмотр фото" ondblclick="toggleLightboxZoom()" />
-  </div>
-  <div class="lightbox-bar">
-    <button type="button" class="sec" onclick="stepLightbox(-1)">←</button>
-    <button type="button" class="sec" onclick="adjustLightboxZoom(-0.5)">−</button>
-    <button type="button" class="sec" onclick="resetLightboxZoom()">100%</button>
-    <button type="button" class="sec" onclick="adjustLightboxZoom(0.5)">+</button>
-    <button type="button" class="sec" onclick="stepLightbox(1)">→</button>
-    <button type="button" class="sec" onclick="copyCurrentLightboxUrl()">Ссылка</button>
-    <button type="button" class="err" onclick="closeLightbox()">✕</button>
-  </div>
-</div>
 
 <div id="toast" class="toast"></div>
 
@@ -1044,18 +634,14 @@
     { name: 'Приемщик', role: 'Водитель погрузчика', pin: '2222' }
   ];
 
-  const CACHE_KEY = 'qr_refs_cache_v1';
-  let cachedRefs = {};
-  try { cachedRefs = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch (e) {}
-
   let state = {
-    zones: Array.isArray(cachedRefs.zones) && cachedRefs.zones.length ? cachedRefs.zones : [...DEFAULT_ZONES],
-    statuses: Array.isArray(cachedRefs.statuses) && cachedRefs.statuses.length ? cachedRefs.statuses : [...DEFAULT_STATUSES],
-    employees: Array.isArray(cachedRefs.employees) && cachedRefs.employees.length ? cachedRefs.employees : [...DEFAULT_EMPLOYEES],
-    plans: Array.isArray(cachedRefs.plans) ? cachedRefs.plans : [],
-    crossdock: Array.isArray(cachedRefs.crossdock) ? cachedRefs.crossdock : [],
-    activePallets: (cachedRefs.activePallets && typeof cachedRefs.activePallets === 'object') ? cachedRefs.activePallets : {},
-    stockBalances: (cachedRefs.stockBalances && typeof cachedRefs.stockBalances === 'object') ? cachedRefs.stockBalances : {},
+    zones: [...DEFAULT_ZONES],
+    statuses: [...DEFAULT_STATUSES],
+    employees: [...DEFAULT_EMPLOYEES],
+    plans: [],
+    crossdock: [],
+    activePallets: {},
+    wmsxMap: {},
     user: JSON.parse(localStorage.getItem('qr_user') || 'null'),
     queue: JSON.parse(localStorage.getItem('qr_queue') || '[]')
   };
@@ -1063,17 +649,13 @@
   let html5Qr = null;
   let poQr = null;
   let currentQr = '';
-  let isMoveMode = false;
-  let existingPassportData = null;
-  let photoList = [];
-  let requiredPhotoCount = 0;
   let currentPhotoBase64 = '';
   let currentPhotoMime = 'image/jpeg';
   let selectedGate = '';
   let currentRawBarcode = '';
   let searchPhotoFilter = 'all';
+  let wmsxFilter = 'all';
   let selectedCrossdockKeys = new Set();
-  let selectedPoList = [];
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -1091,8 +673,12 @@
     }
   }
 
+  function cleanCodeNoSpace(val) {
+    return String(val || '').toUpperCase().replace(/\s+/g, '').trim();
+  }
+
   function normalizePoToCode(raw) {
-    const clean = String(raw || '').toUpperCase().replace(/\s+/g, '').trim();
+    const clean = cleanCodeNoSpace(raw);
     const match = clean.match(/^(PO|TO)\d+/);
     return match ? match[0] : '';
   }
@@ -1112,8 +698,10 @@
     else if (norm.startsWith('PO')) document.getElementById('wizType').value = 'PO';
   }
 
-  function cleanCodeNoSpace(val) {
-    return String(val || '').toUpperCase().replace(/\s+/g, '').trim();
+  function getWmsxEntry(typeOrNum, maybeNum) {
+    const key = cleanCodeNoSpace(maybeNum ? (String(maybeNum).startsWith('PO') || String(maybeNum).startsWith('TO') ? maybeNum : typeOrNum) : typeOrNum);
+    if (!key || !state.wmsxMap) return null;
+    return state.wmsxMap[key] || null;
   }
 
   function toDirectPhotoUrl(url) {
@@ -1124,257 +712,54 @@
     return m ? `https://lh3.googleusercontent.com/d/${m[1]}` : s;
   }
 
-
-  function formatPassportComment(rawComment) {
-    const s = String(rawComment || '').trim();
-    if (!s) return '';
-    const cleaned = s
-      .replace(/\s*\|\s*Все фото(?:\s*\(\d+\))?:\s*https?:\/\/drive\.google\.com\/[^|\s]+(?:\s*,\s*https?:\/\/drive\.google\.com\/[^|\s]+)*/gi, '')
-      .replace(/Все фото(?:\s*\(\d+\))?:\s*https?:\/\/drive\.google\.com\/[^|\s]+(?:\s*,\s*https?:\/\/drive\.google\.com\/[^|\s]+)*/gi, '')
-      .replace(/https?:\/\/drive\.google\.com\/[^\s|,]+/gi, '')
-      .replace(/\s*\|\s*\|/g, ' | ')
-      .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
-      .trim();
-    return cleaned;
-  }
-
-  function extractPhotoUrlsFromRecord(latest) {
-    const urls = [];
-    const pushUnique = u => {
-      const s = String(u || '').trim();
-      if (s && !urls.includes(s)) urls.push(s);
-    };
-    if (latest && latest.photoUrl) pushUnique(latest.photoUrl);
-    if (latest && latest.comment) {
-      const matches = String(latest.comment).match(/https?:\/\/drive\.google\.com\/[^\s|,]+/g) || [];
-      matches.forEach(pushUnique);
-    }
-    if (latest && Array.isArray(latest.photoList) && latest.photoList.length) {
-      latest.photoList.forEach(p => {
-        if (p) pushUnique(p.startsWith('data:') ? p : `data:image/jpeg;base64,${p}`);
-      });
-    }
-    if (!urls.length && latest && latest.photoBase64) {
-      pushUnique(latest.photoBase64.startsWith('data:') ? latest.photoBase64 : `data:image/jpeg;base64,${latest.photoBase64}`);
-    }
-    return urls;
-  }
-
-  function buildPhotoCandidates(rawUrl) {
-    const s = String(rawUrl || '').trim();
-    if (!s) return [];
-    if (s.startsWith('data:image/')) return [s];
-    const m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    if (!m) return [s];
-    const id = m[1];
-    return [
-      `https://lh3.googleusercontent.com/d/${id}=w1200`,
-      `https://drive.google.com/thumbnail?id=${id}&sz=w1200`,
-      `https://lh3.googleusercontent.com/d/${id}`,
-      `https://drive.google.com/uc?export=view&id=${id}`
-    ];
-  }
-
-  let currentPassportUrls = [];
-
   function setPassportPhoto(latest) {
     const img = document.getElementById('passPhoto');
-    const singleBox = document.getElementById('passSinglePhotoBox');
-    const gallery = document.getElementById('passGallery');
-    const urls = extractPhotoUrlsFromRecord(latest);
-    currentPassportUrls = [...urls];
-    currentLightboxUrls = [...urls];
+    const candidates = [
+      toDirectPhotoUrl(latest && latest.photoUrl),
+      latest && latest.photoUrl ? String(latest.photoUrl).replace('/view', '/preview') : '',
+      latest && latest.photoBase64
+        ? (latest.photoBase64.startsWith('data:') ? latest.photoBase64 : `data:image/jpeg;base64,${latest.photoBase64}`)
+        : ''
+    ].filter(Boolean);
 
-    if (!urls.length) {
-      if (singleBox) singleBox.classList.add('hidden');
+    if (!candidates.length) {
+      img.classList.add('hidden');
       img.removeAttribute('src');
-      if (gallery) { gallery.classList.add('hidden'); gallery.innerHTML = ''; }
       return;
     }
 
-    if (urls.length === 1) {
-      if (gallery) { gallery.classList.add('hidden'); gallery.innerHTML = ''; }
-      const candidates = buildPhotoCandidates(urls[0]);
-      let idx = 0;
-      img.onerror = () => {
-        idx += 1;
-        if (idx < candidates.length) img.src = candidates[idx];
-        else if (singleBox) singleBox.classList.add('hidden');
-      };
-      if (singleBox) singleBox.classList.remove('hidden');
-      img.src = candidates[0];
-      return;
-    }
-
-    if (singleBox) singleBox.classList.add('hidden');
-    img.removeAttribute('src');
-    if (!gallery) return;
-    gallery.classList.remove('hidden');
-    gallery.innerHTML = urls.map((u, i) => {
-      const cands = buildPhotoCandidates(u);
-      const encoded = encodeURIComponent(JSON.stringify(cands));
-      return `
-        <div class="pass-gallery-item">
-          <button type="button" class="photo-thumb-del" title="Удалить фото" onclick="event.stopPropagation(); deletePassportPhoto(${i})">×</button>
-          <img src="${escapeHtml(cands[0])}" data-cands="${encoded}" data-cidx="0" alt="Фото ${i + 1}" onclick="openLightbox(${i})" onerror="handleGalleryImgError(this)" />
-          <a class="pass-gallery-cap" href="${escapeHtml(u)}" target="_blank" rel="noopener">Фото #${i + 1} (открыть)</a>
-        </div>
-      `;
-    }).join('');
-  }
-
-  async function deletePassportPhoto(idx) {
-    if (!currentQr || !currentPassportUrls.length) return;
-    const targetUrl = currentPassportUrls[idx];
-    if (!targetUrl) return;
-    if (!confirm(`Удалить фото #${idx + 1} у ${currentQr}?`)) return;
-
-    const remaining = currentPassportUrls.filter((_, i) => i !== idx);
-    currentPassportUrls = remaining;
-    currentLightboxUrls = [...remaining];
-
-    const cur = state.activePallets[currentQr] || existingPassportData || {};
-    const nextPhotoUrl = remaining[0] || '';
-    const nextComment = removeUrlFromCommentTextClient(cur.comment || '', targetUrl, remaining);
-
-    const updated = {
-      ...cur,
-      photoUrl: nextPhotoUrl,
-      comment: nextComment
+    let idx = 0;
+    img.onerror = () => {
+      idx += 1;
+      if (idx < candidates.length) img.src = candidates[idx];
+      else img.classList.add('hidden');
     };
-    state.activePallets[currentQr] = updated;
-    existingPassportData = updated;
-    saveRefsCache();
-    renderActiveList();
-    setPassportPhoto(updated);
-    showToast('Фото удалено');
-
-    if (navigator.onLine && !API_URL.includes('ВСТАВЬТЕ') && targetUrl.startsWith('http')) {
-      try {
-        await postJsonWithRetry({
-          action: 'delete_photo',
-          qr: currentQr,
-          photoUrl: targetUrl,
-          remainingUrls: remaining
-        }, 2);
-        logEvent('del_photo', `${currentQr} #${idx + 1}`);
-      } catch (e) {
-        logEvent('del_photo_err', e.message);
-        showToast('Удалено локально, ошибка синхронизации с сервером');
-      }
-    }
-  }
-
-  function removeUrlFromCommentTextClient(comment, targetUrl, remainingUrls) {
-    let s = String(comment || '').trim();
-    if (!s) return '';
-    const escaped = String(targetUrl || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (escaped) s = s.replace(new RegExp(escaped, 'g'), '');
-    s = s
-      .replace(/\s*,\s*,/g, ' , ')
-      .replace(/Все фото(?:\s*\(\d+\))?:\s*(?:\s*,\s*|\s*\|)/gi, ' | ')
-      .replace(/\s*\|\s*Все фото(?:\s*\(\d+\))?:\s*$/gi, '')
-      .replace(/\s*\|\s*\|/g, ' | ')
-      .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
-      .trim();
-    if (remainingUrls && remainingUrls.length > 1 && !s.includes('Все фото:')) {
-      s = [s, 'Все фото: ' + remainingUrls.join(' , ')].filter(Boolean).join(' | ');
-    }
-    return s;
-  }
-
-  function handleGalleryImgError(imgEl) {
-    try {
-      const cands = JSON.parse(decodeURIComponent(imgEl.dataset.cands || '[]'));
-      const next = Number(imgEl.dataset.cidx || 0) + 1;
-      if (next < cands.length) {
-        imgEl.dataset.cidx = String(next);
-        imgEl.src = cands[next];
-      } else {
-        imgEl.style.display = 'none';
-      }
-    } catch (e) {
-      imgEl.style.display = 'none';
-    }
-  }
-
-  function saveRefsCache() {
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({
-        zones: state.zones,
-        statuses: state.statuses,
-        employees: state.employees,
-        plans: state.plans,
-        crossdock: state.crossdock,
-        activePallets: state.activePallets,
-        stockBalances: state.stockBalances,
-        ts: Date.now()
-      }));
-    } catch (e) {}
-  }
-
-  const TELEMETRY_MAX = 30;
-  let telemetryLog = [];
-
-  function logEvent(type, detail) {
-    telemetryLog.unshift({
-      t: new Date().toLocaleTimeString('ru-RU'),
-      type: type,
-      detail: String(detail || '')
-    });
-    if (telemetryLog.length > TELEMETRY_MAX) telemetryLog.pop();
-  }
-
-  function showDiagnostics() {
-    const lines = telemetryLog.slice(0, 12).map(e => `[${e.t}] ${e.type}: ${e.detail}`);
-    alert(lines.length ? lines.join('\n') : 'Событий пока нет');
-  }
-
-  async function loadPlansLazy(forceNoCache) {
-    if (!API_URL || API_URL.includes('ВСТАВЬТЕ')) return;
-    try {
-      const t0 = performance.now();
-      const qs = forceNoCache ? '?mode=plans&nocache=1' : '?mode=plans';
-      const res = await fetch(API_URL + qs);
-      const data = await res.json();
-      if (data && Array.isArray(data.plans)) state.plans = data.plans;
-      if (data && Array.isArray(data.crossdock)) state.crossdock = data.crossdock;
-      saveRefsCache();
-      filterPlanSelect();
-      if (!document.getElementById('crossdockView').classList.contains('hidden')) {
-        renderCrossdockTab();
-      }
-      logEvent('plans', `${Math.round(performance.now() - t0)}мс, строк: ${state.plans.length}`);
-    } catch (e) {
-      logEvent('plans_err', e.message);
-    }
+    img.classList.remove('hidden');
+    img.src = candidates[0];
   }
 
   async function loadRefs(showMsg) {
     renderSelects();
-    renderActiveList();
+    renderWmsxView();
     if (!API_URL || API_URL.includes('ВСТАВЬТЕ')) return;
     try {
-      const t0 = performance.now();
-      const qs = showMsg ? '?mode=boot&nocache=1' : '?mode=boot';
-      const res = await fetch(API_URL + qs);
+      const res = await fetch(API_URL);
       const data = await res.json();
       if (data.zones && data.zones.length) {
         state.zones = data.zones.includes('Зона C') ? data.zones : ['Зона C', ...data.zones];
       }
       if (data.statuses && data.statuses.length) state.statuses = data.statuses;
       if (data.employees && data.employees.length) state.employees = data.employees;
+      if (data.plans) state.plans = data.plans;
+      if (data.crossdock && data.crossdock.length) state.crossdock = data.crossdock;
       if (data.activePallets) state.activePallets = data.activePallets;
-      if (data.stockBalances) state.stockBalances = data.stockBalances;
-      saveRefsCache();
+      if (data.wmsxMap) state.wmsxMap = data.wmsxMap;
       renderSelects();
       renderActiveList();
-      logEvent('boot', `${Math.round(performance.now() - t0)}мс, v=${data.version || '?'}`);
-      if (showMsg) showToast('Справочники обновлены');
-      // Тяжёлые планы/кроссдок догружаем в фоне
-      loadPlansLazy(Boolean(showMsg));
+      renderWmsxView();
+      renderStep3WmsxCard();
+      if (showMsg) showToast('Справочники и WMSX обновлены');
     } catch (e) {
-      logEvent('boot_err', e.message);
       if (showMsg) showToast('Не удалось загрузить справочники');
     }
   }
@@ -1446,16 +831,17 @@
     updateNetworkUI();
     renderSelects();
     renderActiveList();
-    onZoneChange();
+    renderWmsxView();
   }
 
   function switchTab(id, btn) {
     stopPalletScanner();
     stopPoScanner();
-    ['scanView', 'listView', 'searchView', 'crossdockView', 'printView'].forEach(v => document.getElementById(v).classList.add('hidden'));
+    ['scanView', 'wmsxView', 'listView', 'searchView', 'crossdockView', 'printView'].forEach(v => document.getElementById(v).classList.add('hidden'));
     document.getElementById(id).classList.remove('hidden');
     document.querySelectorAll('#bottomTabs button').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
+    if (id === 'wmsxView') renderWmsxView();
     if (id === 'searchView') {
       renderSelects();
       renderSearchResults();
@@ -1464,6 +850,110 @@
       initXdockDefaults();
       renderCrossdockTab();
     }
+  }
+
+  function setWmsxFilter(mode, btn) {
+    wmsxFilter = mode;
+    document.querySelectorAll('#wmsxFilterChips .chip-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderWmsxView();
+  }
+
+  function renderWmsxView() {
+    const listEl = document.getElementById('wmsxList');
+    if (!listEl) return;
+    const entries = Object.values(state.wmsxMap || {});
+    const q = (document.getElementById('wmsxSearch')?.value || '').trim().toLowerCase();
+
+    const total = entries.length;
+    const doneCount = entries.filter(x => Number(x.progress_pct || 0) >= 100 || /заверш|закрыт/i.test(String(x.wmsx_status || ''))).length;
+    const activeCount = entries.filter(x => {
+      const pct = Number(x.progress_pct || 0);
+      return pct > 0 && pct < 100 && !/заверш|закрыт/i.test(String(x.wmsx_status || ''));
+    }).length;
+    const remainSum = entries.reduce((acc, x) => acc + (Number(x.remain_qty || 0) || 0), 0);
+    const latestTs = entries.map(x => x.updated_at).filter(Boolean).sort().pop() || '—';
+
+    document.getElementById('wmsxKpiTotal').textContent = String(total);
+    document.getElementById('wmsxKpiActive').textContent = String(activeCount);
+    document.getElementById('wmsxKpiDone').textContent = String(doneCount);
+    document.getElementById('wmsxKpiRemain').textContent = String(remainSum);
+    document.getElementById('wmsxUpdatedAt').textContent = `Обновлено: ${latestTs}`;
+
+    const filtered = entries.filter(x => {
+      const pct = Number(x.progress_pct || 0);
+      const rem = Number(x.remain_qty || 0);
+      const isDone = pct >= 100 || /заверш|закрыт/i.test(String(x.wmsx_status || ''));
+      if (wmsxFilter === 'remain' && rem <= 0) return false;
+      if (wmsxFilter === 'done' && !isDone) return false;
+      if (q) {
+        const hay = `${x.po_to || ''} ${x.doc_num || ''} ${x.supplier || ''} ${x.wmsx_status || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="hint">Нет данных WMSX по выбранному фильтру. Нажмите закладку «WMSX_таблица» на вкладке приёмки WMSX.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(x => {
+      const pct = Math.max(0, Math.min(100, Number(x.progress_pct || 0) || 0));
+      const plan = Number(x.plan_qty || 0) || 0;
+      const fact = Number(x.fact_qty || 0) || 0;
+      const rem = Number(x.remain_qty || 0) || 0;
+      const isDone = pct >= 100 || rem === 0;
+      return `
+        <div class="pallet-item" onclick="pickWmsxPoTo('${escapeHtml(x.po_to)}')">
+          <div class="row" style="align-items:center;">
+            <b>${escapeHtml(x.po_to)}</b>
+            <span class="badge ${isDone ? 'ok' : 'warn'}">${escapeHtml(x.wmsx_status || (pct + '%'))}</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">
+            ${escapeHtml(x.supplier || '—')}${x.doc_num ? ' • ' + escapeHtml(x.doc_num) : ''}
+          </div>
+          <div class="prog-wrap"><div class="prog-bar ${isDone ? 'done' : ''}" style="width:${pct}%;"></div></div>
+          <div style="font-size:12px;margin-top:4px;">
+            Прогресс: <b>${pct}%</b> • План: <b>${plan}</b> • Принято: <b>${fact}</b> • Остаток: <b>${rem}</b>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function pickWmsxPoTo(poTo) {
+    if (!currentQr) {
+      switchTab('scanView', document.querySelector('#bottomTabs button'));
+      resetToStep1();
+      return showToast(`Выбрано ${poTo}. Сначала отсканируйте QR паллета (Шаг 1)`);
+    }
+    document.getElementById('wizNumber').value = poTo;
+    autoDetectType();
+    switchTab('scanView', document.querySelector('#bottomTabs button'));
+    goStep3();
+    showToast(`Подставлено ${poTo}`);
+  }
+
+  function renderStep3WmsxCard() {
+    const box = document.getElementById('step3WmsxCard');
+    if (!box) return;
+    const num = cleanCodeNoSpace(document.getElementById('wizNumber')?.value || '');
+    const entry = getWmsxEntry(num);
+    if (!entry) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const pct = Number(entry.progress_pct || 0) || 0;
+    const isDone = pct >= 100 || Number(entry.remain_qty || 0) === 0;
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <b>WMSX: ${escapeHtml(entry.po_to)}</b> — <span class="badge ${isDone ? 'ok' : 'warn'}">${escapeHtml(entry.wmsx_status || (pct + '%'))}</span>
+      <div style="margin-top:4px;font-size:12px;color:var(--muted);">
+        Прогресс: <b>${pct}%</b> • План: <b>${entry.plan_qty}</b> • Принято: <b>${entry.fact_qty}</b> • Остаток: <b>${entry.remain_qty}</b>
+      </div>
+    `;
   }
 
   function setStepHighlight(num) {
@@ -1481,113 +971,18 @@
     );
   }
 
-
-  function startMoveMode() {
-    if (!existingPassportData) {
-      isMoveMode = false;
-      startWizardStep2();
-      return;
-    }
-    isMoveMode = true;
-    stopPoScanner();
-
-    // Восстанавливаем PO/TO и количество из текущей записи паллета
-    const p = existingPassportData;
-    const rawNums = (Array.isArray(p.poList) && p.poList.length)
-      ? p.poList
-      : String(p.number || '').split(/[,;\s]+/).filter(Boolean);
-    selectedPoList = rawNums.map(x => normalizePoToCode(x) || cleanCodeNoSpace(x)).filter(Boolean);
-    renderPoChips();
-
-    if (p.deliveryDate) {
-      const dEl = document.getElementById('wizDate');
-      if (dEl) dEl.value = normalizeIsoDate(p.deliveryDate) || p.deliveryDate;
-    }
-
-    // Не требуем новые фото при перемещении
-    photoList = [];
-    requiredPhotoCount = 0;
-    currentPhotoBase64 = '';
-    updatePhotoCounterUI();
-    updateQtySummaryUI();
-
-    // Подставляем текущую зону, линию Зоны C и ворота (чтобы можно было быстро поменять)
-    const zoneStr = String(p.zone || 'Зона C');
-    const zoneParts = zoneStr.split('•').map(s => s.trim());
-    const baseZone = zoneParts[0] || 'Зона C';
-    const linePart = zoneParts[1] || '';
-
-    const zEl = document.getElementById('wizZone');
-    if (zEl) {
-      const matchOpt = Array.from(zEl.options).find(o => o.value === baseZone || baseZone.includes(o.value));
-      zEl.value = matchOpt ? matchOpt.value : baseZone;
-    }
-    onZoneChange();
-    if (linePart) {
-      selectedZoneCLine = linePart;
-      document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => {
-        b.classList.toggle('active', b.textContent.trim() === linePart);
-      });
-    }
-
-    if (p.gate) {
-      selectedGate = String(p.gate);
-      const gSel = document.getElementById('wizGateSelect');
-      if (gSel) gSel.value = selectedGate;
-      document.querySelectorAll('#gateButtons .gate-btn').forEach(b => {
-        b.classList.toggle('active', b.textContent.trim() === selectedGate);
-      });
-    }
-
-    const sEl = document.getElementById('wizStatus');
-    if (sEl && p.status) {
-      const sOpt = Array.from(sEl.options).find(o => o.value === p.status);
-      if (sOpt) sEl.value = p.status;
-    }
-
-    const banner = document.getElementById('moveModeBanner');
-    if (banner) {
-      const urls = extractPhotoUrlsFromRecord(p);
-      banner.textContent = `Режим перемещения: PO/TO и фото (${urls.length || (p.photoUrl ? 1 : 0)} шт) сохраняются. Выберите новую зону/линию или ворота и нажмите «Сохранить».`;
-      banner.classList.remove('hidden');
-    }
-
-    hideAllScanCards();
-    document.getElementById('step4Card').classList.remove('hidden');
-    setStepHighlight(4);
-  }
-
   function resetToStep1() {
     stopPoScanner();
     currentQr = '';
-    isMoveMode = false;
-    existingPassportData = null;
-    const mBanner = document.getElementById('moveModeBanner');
-    if (mBanner) { mBanner.textContent = ''; mBanner.classList.add('hidden'); }
-    photoList = [];
-    requiredPhotoCount = 0;
     currentPhotoBase64 = '';
     currentRawBarcode = '';
     selectedGate = '';
-    selectedZoneCLine = '';
-    const gSel = document.getElementById('wizGateSelect');
-    if (gSel) gSel.value = '';
-    document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => b.classList.remove('active'));
-    onZoneChange();
+    document.getElementById('photoPreview').classList.add('hidden');
     document.getElementById('photoInput').value = '';
-    const banner = document.getElementById('photoReqBanner');
-    if (banner) { banner.textContent = ''; banner.classList.add('hidden'); }
     document.getElementById('wizNumber').value = '';
-    document.getElementById('wizUnitMode').value = 'boxes';
-    document.getElementById('wizQtyPcs').value = '';
-    document.getElementById('wizBoxCount').value = '';
-    document.getElementById('wizPalletCount').value = '';
-    updatePhotoCounterUI();
-    updateQtySummaryUI();
     document.getElementById('wizComment').value = '';
-    selectedPoList = [];
-    renderPoChips();
     document.getElementById('barcodeNotice').classList.add('hidden');
+    document.getElementById('step3WmsxCard').classList.add('hidden');
     selectedCrossdockKeys.clear();
     updateXdockCounters();
     document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('active'));
@@ -1622,57 +1017,35 @@
     hideAllScanCards();
 
     let latest = state.activePallets[qrId] || null;
-    const localFallback = state.activePallets[qrId] || null;
     try {
       if (navigator.onLine && !API_URL.includes('ВСТАВЬТЕ')) {
         const res = await fetch(`${API_URL}?action=passport&qr=${encodeURIComponent(qrId)}`);
         const data = await res.json();
         if (data && data.latest) {
-          const srv = data.latest;
-          const base = localFallback || {};
-          latest = {
-            ...base,
-            ...srv,
-            type: srv.type || base.type || '',
-            number: srv.number || base.number || '',
-            poList: (Array.isArray(srv.poList) && srv.poList.length) ? srv.poList : (base.poList || []),
-            deliveryDate: srv.deliveryDate || base.deliveryDate || '',
-            zone: srv.zone || base.zone || 'Зона C',
-            gate: srv.gate || base.gate || '',
-            status: srv.status || base.status || 'В работе',
-            photoUrl: srv.photoUrl || base.photoUrl || '',
-            comment: srv.comment || base.comment || '',
-            photoBase64: base.photoBase64 || ''
-          };
+          latest = { ...data.latest, photoBase64: (latest && latest.photoBase64) ? latest.photoBase64 : '' };
         }
       }
     } catch (e) {}
 
     if (latest && latest.status !== RELEASE_STATUS) {
-      existingPassportData = latest;
+      const poDisp = formatPoToDisplay(latest.type, latest.number);
+      const wmsx = getWmsxEntry(poDisp);
+      const wmsxLine = wmsx
+        ? `<br><b>WMSX:</b> ${escapeHtml(wmsx.wmsx_status || '')} • ${wmsx.progress_pct}% • остаток ${wmsx.remain_qty}`
+        : '';
       document.getElementById('passQrTitle').textContent = qrId;
       document.getElementById('passStatusBadge').textContent = latest.status || 'В работе';
-      const poListText = (Array.isArray(latest.poList) && latest.poList.length)
-        ? latest.poList.join(', ')
-        : formatPoToDisplay(latest.type, latest.number);
       document.getElementById('passDetails').innerHTML = `
-        <b>PO/TO:</b> ${escapeHtml(poListText)} ${
-          (latest.number && state.stockBalances && typeof state.stockBalances[latest.number] === 'number')
-            ? `<span class="badge" style="margin-left:4px;">Остаток: ${escapeHtml(String(state.stockBalances[latest.number]))} шт</span>`
-            : ''
-        }<br>
-        ${(latest.boxCount || latest.palletCount) ? `<b>Состав:</b> ${escapeHtml(String(latest.boxCount || 0))} кор. / ${escapeHtml(String(latest.palletCount || 0))} пал.<br>` : ''}
+        <b>PO/TO:</b> ${escapeHtml(poDisp)}${wmsxLine}<br>
         <b>Место:</b> ${escapeHtml(latest.zone || 'Зона C')}${latest.gate ? ' • Ворота ' + escapeHtml(latest.gate) : ''}<br>
         <b>Дата поставки:</b> ${escapeHtml(latest.deliveryDate || '—')}<br>
         <b>Скан:</b> ${escapeHtml(latest.timestamp || '—')} (${escapeHtml(latest.employee || '—')})
-        ${formatPassportComment(latest.comment) ? `<br><b>Комментарий:</b> ${escapeHtml(formatPassportComment(latest.comment))}` : ''}
+        ${latest.comment ? `<br><b>Комментарий:</b> ${escapeHtml(latest.comment)}` : ''}
       `;
       setPassportPhoto(latest);
       document.getElementById('passportCard').classList.remove('hidden');
       setStepHighlight(1);
     } else {
-      const dSel = document.getElementById('wizDocType');
-      if (dSel) dSel.value = 'Приёмка';
       startWizardStep2();
     }
   }
@@ -1685,141 +1058,46 @@
 
   function goStep2() { startWizardStep2(); }
 
-  function compressImageFile(file, isHeavyBatch) {
-    return new Promise(resolve => {
-      const reader = new FileReader();
-      reader.onload = e => {
-        const img = new Image();
-        img.onload = () => {
-          const maxSide = isHeavyBatch ? 1024 : 1280;
-          const quality = isHeavyBatch ? 0.65 : 0.75;
-          let w = img.width, h = img.height;
-          if (w > maxSide || h > maxSide) {
-            if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
-            else { w = Math.round(w * maxSide / h); h = maxSide; }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w; canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        };
-        img.src = e.target.result;
+  function handlePhotoSelected(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 1280;
+        let w = img.width, h = img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
+          else { w = Math.round(w * maxSide / h); h = maxSide; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        currentPhotoMime = 'image/jpeg';
+        currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.75);
+        const prev = document.getElementById('photoPreview');
+        prev.src = currentPhotoBase64;
+        prev.classList.remove('hidden');
       };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function handlePhotoSelected(input) {
-    const files = Array.from((input && input.files) || []);
-    if (!files.length) return;
-    const isHeavyBatch = (photoList.length + files.length) >= 6;
-    for (const file of files) {
-      const dataUrl = await compressImageFile(file, isHeavyBatch);
-      photoList.push(dataUrl);
-    }
-    currentPhotoMime = 'image/jpeg';
-    currentPhotoBase64 = photoList[0] || '';
-    input.value = '';
-    updatePhotoCounterUI();
-    updateQtySummaryUI();
-    const modal = document.getElementById('photoGateModal');
-    if (modal && !modal.classList.contains('hidden')) {
-      updateGateModalStatus();
-    }
-  }
-
-  function getExpectedPhotoCount() {
-    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
-    const pcs = Number(document.getElementById('wizQtyPcs')?.value || 0) || 0;
-    const boxes = Number(document.getElementById('wizBoxCount')?.value || 0) || 0;
-    const pallets = Number(document.getElementById('wizPalletCount')?.value || 0) || 0;
-    const unitQty = mode === 'pallets' ? pallets : boxes;
-    return Math.max(requiredPhotoCount || 0, pcs || 0, unitQty || 0);
-  }
-
-  function openPhotoGateModal(suggestedQty) {
-    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
-    const gateMode = document.getElementById('gateUnitMode');
-    const gateQty = document.getElementById('gateQtyInput');
-    if (gateMode) gateMode.value = mode;
-    const currentNeed = suggestedQty || getExpectedPhotoCount() || Math.max(1, photoList.length || 1);
-    if (gateQty) gateQty.value = String(currentNeed);
-    updateGateModalStatus();
-    document.getElementById('photoGateModal').classList.remove('hidden');
-  }
-
-  function closePhotoGateModal() {
-    document.getElementById('photoGateModal').classList.add('hidden');
-  }
-
-  function syncGateQtyInputs(source) {
-    const gateMode = document.getElementById('gateUnitMode')?.value || 'boxes';
-    const gateQty = Number(document.getElementById('gateQtyInput')?.value || 0) || 0;
-    const wizMode = document.getElementById('wizUnitMode');
-    if (wizMode && source === 'mode') wizMode.value = gateMode;
-    if (gateQty > 0) {
-      requiredPhotoCount = gateQty;
-      const pcsEl = document.getElementById('wizQtyPcs');
-      const boxEl = document.getElementById('wizBoxCount');
-      const palEl = document.getElementById('wizPalletCount');
-      if (pcsEl) pcsEl.value = String(gateQty);
-      if (gateMode === 'pallets') {
-        if (palEl) palEl.value = String(gateQty);
-        if (boxEl && !Number(boxEl.value || 0)) boxEl.value = String(gateQty);
-      } else {
-        if (boxEl) boxEl.value = String(gateQty);
-        if (palEl && !Number(palEl.value || 0)) palEl.value = String(gateQty);
-      }
-    }
-    updatePhotoCounterUI();
-    updateQtySummaryUI();
-    updateGateModalStatus();
-  }
-
-  function updateGateModalStatus() {
-    const need = Math.max(1, Number(document.getElementById('gateQtyInput')?.value || requiredPhotoCount || 1));
-    const el = document.getElementById('gatePhotoStatus');
-    if (el) {
-      el.textContent = `Загружено фото: ${photoList.length} из ${need} шт`;
-      el.style.color = photoList.length >= need ? '#6ee7b7' : '#fde68a';
-    }
-  }
-
-  function takePhotoFromGateModal() {
-    const inp = document.getElementById('photoInput');
-    if (inp) inp.click();
-  }
-
-  function confirmPhotoGateAndGoStep4() {
-    syncGateQtyInputs('qty');
-    const need = Math.max(1, Number(document.getElementById('gateQtyInput')?.value || requiredPhotoCount || 1));
-    if (photoList.length < need) {
-      const left = need - photoList.length;
-      showToast(`Нужно ещё фото: ${left} шт (всего ${need})`);
-      takePhotoFromGateModal();
-      return;
-    }
-    closePhotoGateModal();
-    hideAllScanCards();
-    document.getElementById('step4Card').classList.remove('hidden');
-    setStepHighlight(4);
-    onZoneChange();
-    onZoneChange();
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
   }
 
   function goStep3() {
-    const banner = document.getElementById('photoReqBanner');
-    if (banner) banner.classList.add('hidden');
     hideAllScanCards();
     document.getElementById('step3Card').classList.remove('hidden');
     setStepHighlight(3);
+    const wizDate = document.getElementById('wizDate').value;
+    const d3 = document.getElementById('step3XdockDate');
+    if (d3 && !d3.value) d3.value = wizDate || toIsoDateOffset(-1);
+    renderStep3WmsxCard();
+    renderStep3CrossdockList();
   }
 
   async function startPoScanner() {
-    await stopScannerInstance(html5Qr);
-    await stopScannerInstance(poQr);
-    await new Promise(r => setTimeout(r, 200));
-    poQr = new Html5Qrcode('poReader');
+    if (!poQr) poQr = new Html5Qrcode('poReader');
     const formats = [
       Html5QrcodeSupportedFormats.QR_CODE,
       Html5QrcodeSupportedFormats.CODE_128,
@@ -1839,23 +1117,14 @@
           if (parsed) {
             currentRawBarcode = '';
             notice.classList.add('hidden');
-            addPoToList(parsed);
+            document.getElementById('wizNumber').value = parsed;
             document.getElementById('wizType').value = parsed.startsWith('TO') ? 'TO' : 'PO';
-            showToast('Добавлена поставка: ' + parsed);
+            renderStep3WmsxCard();
+            showToast('Считана поставка: ' + parsed);
           } else {
             currentRawBarcode = raw;
-            const compact = cleanCodeNoSpace(raw);
-            const byPlan = state.plans.find(p => cleanCodeNoSpace(p.number).includes(compact));
-            if (byPlan) {
-              notice.classList.add('hidden');
-              document.getElementById('wizNumber').value = cleanCodeNoSpace(byPlan.number);
-              document.getElementById('wizType').value = cleanCodeNoSpace(byPlan.number).startsWith('TO') ? 'TO' : 'PO';
-              showToast('Найдено по коду: ' + byPlan.number);
-            } else {
-              notice.textContent = `Считан технический штрих-код короба (${raw}). Сверьте PO/TO на этикетке (например TO051495033) или выберите из плана.`;
-              notice.classList.remove('hidden');
-              showToast('Штрих-код короба сохранён для контроля');
-            }
+            notice.textContent = `Считан технический штрих-код короба (${raw}). Сверьте PO/TO или выберите из плана.`;
+            notice.classList.remove('hidden');
           }
         }
       );
@@ -1872,179 +1141,51 @@
     const p = state.plans[Number(idx)];
     if (!p) return;
     const num = cleanCodeNoSpace(p.number);
-    addPoToList(num);
+    document.getElementById('wizNumber').value = num;
     document.getElementById('wizType').value = p.type || (num.startsWith('TO') ? 'TO' : 'PO');
     if (p.date) document.getElementById('wizDate').value = p.date;
+    renderStep3WmsxCard();
   }
 
   function goStep4() {
     stopPoScanner();
-    const inpNum = cleanCodeNoSpace(document.getElementById('wizNumber').value);
-    if (inpNum) addPoToList(inpNum);
-    if (!selectedPoList.length) return showToast('Добавьте хотя бы один номер PO или TO');
-    document.getElementById('wizNumber').value = '';
-
-    const expected = getExpectedPhotoCount();
-    if (expected > 0 && photoList.length < expected) {
-      openPhotoGateModal(expected);
-      return;
-    }
-    if (!photoList.length) {
-      openPhotoGateModal(1);
-      return;
-    }
-
+    const num = cleanCodeNoSpace(document.getElementById('wizNumber').value);
+    if (!num) return showToast('Укажите номер PO или TO');
+    document.getElementById('wizNumber').value = num;
     hideAllScanCards();
     document.getElementById('step4Card').classList.remove('hidden');
     setStepHighlight(4);
   }
 
-  let selectedZoneCLine = '';
-
-  function onZoneChange() {
-    const z = document.getElementById('wizZone')?.value || '';
-    const box = document.getElementById('zoneCLinesBox');
-    const isZoneC = /зона\s*c|зона\s*с/i.test(z);
-    if (box) box.classList.toggle('hidden', !isZoneC);
-    if (!isZoneC) {
-      selectedZoneCLine = '';
-      document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => b.classList.remove('active'));
-    }
-  }
-
-  function selectZoneCLine(line, btn) {
-    selectedZoneCLine = line;
-    document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
-  }
-
-  function syncGateButtonsFromSelect() {
-    const val = document.getElementById('wizGateSelect')?.value || '';
-    selectedGate = val;
-    document.querySelectorAll('#gateButtons .gate-btn').forEach(b => {
-      b.classList.toggle('active', b.textContent.trim() === val);
-    });
-  }
-
   function selectGate(gate, btn) {
     selectedGate = gate;
-    const sel = document.getElementById('wizGateSelect');
-    if (sel) sel.value = gate;
-    document.querySelectorAll('#gateButtons .gate-btn').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
   }
 
   async function savePalletRecord() {
-    const baseZoneCheck = document.getElementById('wizZone')?.value || '';
-    if (/зона\s*c|зона\s*с/i.test(baseZoneCheck) && !selectedZoneCLine) {
-      return showToast('Выберите линию для Зоны C (Линия 1–6)');
-    }
-    const inpNum = cleanCodeNoSpace(document.getElementById('wizNumber').value);
-    if (inpNum) addPoToList(inpNum);
-    const poList = selectedPoList.length ? [...selectedPoList] : [];
-    const num = poList[0] || '';
-    const unitMode = document.getElementById('wizUnitMode')?.value || 'boxes';
-    let qtyPcs = Number(document.getElementById('wizQtyPcs')?.value || 0) || 0;
-    let boxCount = Number(document.getElementById('wizBoxCount').value || 0) || 0;
-    let palletCount = Number(document.getElementById('wizPalletCount').value || 0) || 0;
-    if (!qtyPcs) qtyPcs = unitMode === 'pallets' ? palletCount : boxCount;
-    if (unitMode === 'pallets') {
-      palletCount = qtyPcs;
-      if (!boxCount) boxCount = qtyPcs;
-    } else {
-      boxCount = qtyPcs;
-      if (!palletCount) palletCount = qtyPcs;
-    }
-    const photoCount = photoList.length;
-    currentPhotoBase64 = photoList[0] || '';
+    if (!selectedGate) return showToast('Выберите ворота (28, 27, 26, 23 или 22)');
+    const num = cleanCodeNoSpace(document.getElementById('wizNumber').value);
     const selectedXdock = getSelectedCrossdockItems();
-    const existingUrls = isMoveMode ? extractPhotoUrlsFromRecord(existingPassportData).filter(u => u.startsWith('http')) : [];
     const commentParts = [document.getElementById('wizComment').value.trim()];
-    if (isMoveMode) commentParts.push('Перемещение (фото сохранены)');
-    if (poList.length > 1) {
-      commentParts.push('Все PO/TO: ' + poList.join(', '));
-    }
-    commentParts.push(`Кол-во: ${qtyPcs} шт (кор: ${boxCount}, пал: ${palletCount}, фото: ${photoCount})`);
     if (selectedXdock.length) {
       commentParts.push('Кроссдок: ' + selectedXdock.map(x => `${x.number} (${x.kind})`).join(', '));
     }
     if (currentRawBarcode) commentParts.push('ШК короба: ' + currentRawBarcode);
 
-    const clientTxId = `${currentQr}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    try {
-      localStorage.setItem('qr_last_zone', document.getElementById('wizZone').value || 'Зона C');
-      localStorage.setItem('qr_last_zone_c_line', selectedZoneCLine || '');
-      localStorage.setItem('qr_last_gate', selectedGate);
-    } catch (e) {}
-
-    const prevPallet = state.activePallets[currentQr] || existingPassportData || {};
-    const docType = isMoveMode ? 'Перемещение' : 'Приёмка';
-
-    // При перемещении гарантированно сохраняем старые PO/TO, дату, состав и фото, если новые не заданы
-    const effectivePoList = poList.length
-      ? poList
-      : ((Array.isArray(prevPallet.poList) && prevPallet.poList.length)
-          ? prevPallet.poList
-          : (prevPallet.number ? [cleanCodeNoSpace(prevPallet.number)] : []));
-    const effectiveNum = num || cleanCodeNoSpace(prevPallet.number) || (effectivePoList[0] || '');
-    const effectiveType = effectiveNum.startsWith('TO') ? 'TO'
-      : (effectiveNum.startsWith('PO') ? 'PO' : (prevPallet.type || document.getElementById('wizType').value));
-    const effectiveDate = document.getElementById('wizDate').value || prevPallet.deliveryDate || '';
-    const effectiveBoxes = boxCount || Number(prevPallet.boxCount || 0) || 0;
-    const effectivePallets = palletCount || Number(prevPallet.palletCount || 0) || 0;
-    const effectiveQty = qtyPcs || Number(prevPallet.qtyPcs || 0) || effectiveBoxes || effectivePallets || 0;
-
-    const preservedUrls = [];
-    const addPreserved = u => {
-      const s = String(u || '').trim();
-      if (s && s.startsWith('http') && !preservedUrls.includes(s)) preservedUrls.push(s);
-    };
-    existingUrls.forEach(addPreserved);
-    extractPhotoUrlsFromRecord(prevPallet).forEach(addPreserved);
-
-    const tabularLines = effectivePoList.map((code, idx) => ({
-      number: code,
-      qtyPcs: idx === 0 ? effectiveQty : 0,
-      boxCount: idx === 0 ? effectiveBoxes : 0,
-      palletCount: idx === 0 ? effectivePallets : 0
-    }));
-
-    const finalComment = (() => {
-      const base = commentParts.filter(Boolean).join(' | ');
-      if (!photoCount && preservedUrls.length > 1 && !base.includes('Все фото:')) {
-        return [base, 'Все фото: ' + preservedUrls.join(' , ')].filter(Boolean).join(' | ');
-      }
-      return base;
-    })();
-
     const rec = {
-      clientTxId: clientTxId,
-      docType: docType,
-      role: state.user ? (state.user.role || '') : '',
-      lines: tabularLines,
-      expectedTs: '',
       timestamp: new Date().toISOString(),
       qr: currentQr,
-      type: effectiveType,
-      number: effectiveNum,
-      poList: effectivePoList,
-      qtyPcs: effectiveQty,
-      boxCount: effectiveBoxes,
-      palletCount: effectivePallets,
-      photoCount: photoCount || preservedUrls.length,
-      photoList: [...photoList],
-      deliveryDate: effectiveDate,
-      zone: (() => {
-        const baseZone = document.getElementById('wizZone').value || prevPallet.zone || 'Зона C';
-        return (/зона\s*c|зона\s*с/i.test(baseZone) && selectedZoneCLine) ? `${baseZone} • ${selectedZoneCLine}` : baseZone;
-      })(),
-      gate: selectedGate || prevPallet.gate || '',
-      status: document.getElementById('wizStatus').value || prevPallet.status || 'В перемещении',
-      employee: state.user ? state.user.name : (prevPallet.employee || ''),
-      comment: finalComment,
+      type: num.startsWith('TO') ? 'TO' : (num.startsWith('PO') ? 'PO' : document.getElementById('wizType').value),
+      number: num,
+      deliveryDate: document.getElementById('wizDate').value,
+      zone: document.getElementById('wizZone').value || 'Зона C',
+      gate: selectedGate,
+      status: document.getElementById('wizStatus').value,
+      employee: state.user ? state.user.name : '',
+      comment: commentParts.filter(Boolean).join(' | '),
       crossdockItems: selectedXdock,
       rawBarcode: currentRawBarcode,
-      photoUrl: photoCount ? '' : (preservedUrls[0] || prevPallet.photoUrl || ''),
       photoBase64: currentPhotoBase64,
       photoMime: currentPhotoMime
     };
@@ -2054,14 +1195,7 @@
 
   async function releaseCurrentQr() {
     if (!currentQr) return;
-    const p = state.activePallets[currentQr];
-    const info = p ? `${formatPoToDisplay(p.type, p.number)} (${p.zone || 'Зона C'}${p.gate ? ', вор. ' + p.gate : ''})` : currentQr;
-    if (!confirm(`Освободить QR ${currentQr}?\nТекущая запись: ${info}`)) return;
     await pushRecord({
-      clientTxId: `${currentQr}_rel_${Date.now()}`,
-      docType: 'Отгрузка',
-      role: state.user ? (state.user.role || '') : '',
-      expectedTs: (p && p.timestamp) ? String(p.timestamp) : '',
       timestamp: new Date().toISOString(),
       qr: currentQr,
       status: RELEASE_STATUS,
@@ -2071,134 +1205,30 @@
     resetToStep1();
   }
 
-  async function postJsonWithRetry(payload, maxRetries = 3) {
-    let lastErr = null;
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const text = await res.text();
-        try {
-          const json = JSON.parse(text);
-          if (json && json.ok === false) throw new Error(json.error || 'Ошибка сервера');
-          return json;
-        } catch (parseErr) {
-          if (res.ok) return { ok: true };
-          throw parseErr;
-        }
-      } catch (e) {
-        lastErr = e;
-        logEvent('retry', `${payload.action || 'batch'} #${attempt}: ${e.message}`);
-        if (attempt < maxRetries) await new Promise(r => setTimeout(r, 800 * attempt));
-      }
-    }
-    throw lastErr;
-  }
-
   async function pushRecord(rec) {
-    // В локальный кэш и state кладём лёгкую копию без тяжёлых base64
-    const lightRec = { ...rec };
-    const photosToUpload = Array.isArray(rec.photoList) && rec.photoList.length
-      ? [...rec.photoList]
-      : (rec.photoBase64 ? [rec.photoBase64] : []);
-    delete lightRec.photoList;
-    delete lightRec.photoBase64;
-    lightRec.photoCount = photosToUpload.length;
+    if (rec.status === RELEASE_STATUS) delete state.activePallets[rec.qr];
+    else state.activePallets[rec.qr] = { ...rec };
 
-    if (rec.status === RELEASE_STATUS) {
-      delete state.activePallets[rec.qr];
-    } else {
-      const prev = state.activePallets[rec.qr] || {};
-      state.activePallets[rec.qr] = {
-        ...prev,
-        ...lightRec,
-        photoUrl: lightRec.photoUrl || prev.photoUrl || '',
-        comment: lightRec.comment || prev.comment || ''
-      };
-    }
-    saveRefsCache();
+    state.queue.push(rec);
+    localStorage.setItem('qr_queue', JSON.stringify(state.queue));
+    updateNetworkUI();
     renderActiveList();
-
-    if (!navigator.onLine || API_URL.includes('ВСТАВЬТЕ')) {
-      state.queue.push(lightRec);
-      try { localStorage.setItem('qr_queue', JSON.stringify(state.queue)); } catch (e) {}
-      updateNetworkUI();
-      showToast('Офлайн: запись сохранена в очередь (' + rec.qr + ')');
-      return;
-    }
-
-    try {
-      showToast('Сохраняю запись ' + rec.qr + '...');
-      const createRes = await postJsonWithRetry({
-        action: 'create_record',
-        record: lightRec,
-        rebuild: photosToUpload.length === 0
-      });
-      const rowNum = createRes && createRes.rowNum ? Number(createRes.rowNum) : 0;
-
-      if (photosToUpload.length > 0 && rowNum >= 2) {
-        const chunkSize = photosToUpload.length >= 6 ? 1 : 2;
-        const uploadedUrls = [];
-        let uploadedCount = 0;
-
-        for (let i = 0; i < photosToUpload.length; i += chunkSize) {
-          const chunk = photosToUpload.slice(i, i + chunkSize);
-          const isLast = (i + chunkSize) >= photosToUpload.length;
-          showToast(`Загружаю фото: ${Math.min(i + chunk.length, photosToUpload.length)} / ${photosToUpload.length}`);
-          const upRes = await postJsonWithRetry({
-            action: 'upload_photo',
-            qr: rec.qr,
-            rowNum: rowNum,
-            startIndex: i + 1,
-            photos: chunk,
-            photoMime: rec.photoMime || 'image/jpeg',
-            rebuild: isLast
-          });
-          if (upRes && Array.isArray(upRes.photoUrls)) {
-            uploadedUrls.push(...upRes.photoUrls);
-          }
-          uploadedCount += chunk.length;
-        }
-
-        if (uploadedUrls.length) {
-          state.activePallets[rec.qr] = {
-            ...state.activePallets[rec.qr],
-            photoUrl: uploadedUrls[0],
-            comment: [lightRec.comment, uploadedUrls.length > 1 ? 'Все фото: ' + uploadedUrls.join(' , ') : ''].filter(Boolean).join(' | ')
-          };
-          saveRefsCache();
-          renderActiveList();
-        }
-        showToast(`Готово! Сохранено ${rec.qr} • фото: ${uploadedCount}`);
-      } else {
-        showToast('Сохранено: ' + rec.qr);
-      }
-      updateNetworkUI();
-    } catch (e) {
-      const msg = String(e && e.message ? e.message : '');
-      logEvent('post_err', msg);
-      if (/уже обновлён|уже занят|закрыт|доступна только/i.test(msg)) {
-        showToast('Проведение отклонено: ' + msg);
-        loadRefs(true);
-        return;
-      }
-      state.queue.push(lightRec);
-      try { localStorage.setItem('qr_queue', JSON.stringify(state.queue)); } catch (err) {}
-      updateNetworkUI();
-      showToast('Ошибка отправки — запись в очереди');
-    }
+    showToast('Сохранено: ' + rec.qr);
+    await syncQueue();
   }
 
   async function syncQueue() {
     if (!navigator.onLine || state.queue.length === 0 || API_URL.includes('ВСТАВЬТЕ')) return;
     const batch = [...state.queue];
     try {
-      await postJsonWithRetry({ records: batch }, 2);
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ records: batch })
+      });
       state.queue = state.queue.slice(batch.length);
-      try { localStorage.setItem('qr_queue', JSON.stringify(state.queue)); } catch (e) {}
+      localStorage.setItem('qr_queue', JSON.stringify(state.queue));
       updateNetworkUI();
       showToast('Синхронизировано с таблицей (' + batch.length + ')');
     } catch (e) {
@@ -2213,14 +1243,19 @@
       box.innerHTML = '<div style="color:var(--muted);font-size:13px;">Активных паллет нет</div>';
       return;
     }
-    box.innerHTML = items.map(p => `
-      <div class="pallet-item" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); openQr('${escapeHtml(p.qr)}')">
-        <b>${escapeHtml(p.qr)}</b> • ${escapeHtml(formatPoToDisplay(p.type, p.number))}
-        <div style="font-size:12px;color:var(--muted);">
-          ${escapeHtml(p.zone || 'Зона C')}${p.gate ? ' • Ворота ' + escapeHtml(p.gate) : ''} • ${escapeHtml(p.status || '')}
+    box.innerHTML = items.map(p => {
+      const poDisp = formatPoToDisplay(p.type, p.number);
+      const wmsx = getWmsxEntry(poDisp);
+      const wmsxBadge = wmsx ? ` <span class="badge ${wmsx.progress_pct >= 100 ? 'ok' : 'warn'}">${wmsx.progress_pct}% • ост.${wmsx.remain_qty}</span>` : '';
+      return `
+        <div class="pallet-item" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); openQr('${escapeHtml(p.qr)}')">
+          <b>${escapeHtml(p.qr)}</b> • ${escapeHtml(poDisp)}${wmsxBadge}
+          <div style="font-size:12px;color:var(--muted);">
+            ${escapeHtml(p.zone || 'Зона C')}${p.gate ? ' • Ворота ' + escapeHtml(p.gate) : ''} • ${escapeHtml(p.status || '')}
+          </div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
     renderSearchResults();
   }
 
@@ -2255,11 +1290,9 @@
     const items = Object.values(state.activePallets).filter(p => {
       if (zone && (p.zone || 'Зона C') !== zone) return false;
       if (gate && String(p.gate || '') !== gate) return false;
-
       const hasPhoto = Boolean((p.photoUrl && String(p.photoUrl).trim()) || (p.photoBase64 && String(p.photoBase64).trim()));
       if (searchPhotoFilter === 'with' && !hasPhoto) return false;
       if (searchPhotoFilter === 'without' && hasPhoto) return false;
-
       if (rawQ) {
         const hay = `${p.qr || ''} ${p.type || ''} ${p.number || ''} ${p.zone || ''} ${p.gate || ''} ${p.status || ''} ${p.employee || ''} ${p.deliveryDate || ''} ${p.comment || ''}`.toLowerCase();
         const hayCompact = hay.replace(/\s+/g, '');
@@ -2275,6 +1308,9 @@
     }
 
     box.innerHTML = items.map(p => {
+      const poDisp = formatPoToDisplay(p.type, p.number);
+      const wmsx = getWmsxEntry(poDisp);
+      const wmsxBadge = wmsx ? ` <span class="badge ${wmsx.progress_pct >= 100 ? 'ok' : 'warn'}">${wmsx.progress_pct}% • ост.${wmsx.remain_qty}</span>` : '';
       const thumb = toDirectPhotoUrl(p.photoUrl) || (p.photoBase64 ? (p.photoBase64.startsWith('data:') ? p.photoBase64 : `data:image/jpeg;base64,${p.photoBase64}`) : '');
       const imgHtml = thumb
         ? `<img class="search-thumb" src="${escapeHtml(thumb)}" alt="Фото ${escapeHtml(p.qr)}" onerror="this.style.display='none'" />`
@@ -2283,8 +1319,8 @@
         <div class="pallet-item search-row" onclick="switchTab('scanView', document.querySelector('#bottomTabs button')); openQr('${escapeHtml(p.qr)}')">
           ${imgHtml}
           <div style="flex:1;min-width:0;">
-            <b>${escapeHtml(p.qr)}</b> • <span class="badge">${escapeHtml(p.status || 'В работе')}</span>
-            <div style="font-size:13px;margin-top:3px;">${escapeHtml(formatPoToDisplay(p.type, p.number))}</div>
+            <b>${escapeHtml(p.qr)}</b> • <span class="badge">${escapeHtml(p.status || 'В работе')}</span>${wmsxBadge}
+            <div style="font-size:13px;margin-top:3px;">${escapeHtml(poDisp)}</div>
             <div style="font-size:12px;color:var(--muted);">
               ${escapeHtml(p.zone || 'Зона C')}${p.gate ? ' • Ворота ' + escapeHtml(p.gate) : ''}${p.employee ? ' • ' + escapeHtml(p.employee) : ''}
             </div>
@@ -2293,7 +1329,6 @@
       `;
     }).join('');
   }
-
 
   function toIsoDateOffset(offsetDays) {
     const d = new Date();
@@ -2310,12 +1345,8 @@
 
   function normalizeDeliveryKind(raw) {
     const s = String(raw || '').toUpperCase().replace(/Ё/g, 'Е');
-    if (/(?:^|[^A-ZА-Я0-9])926[\s\-_]*КОРТЕС(?:$|[^A-ZА-Я0-9])/.test(s) || /(?:^|[^A-ZА-Я0-9])КОРТЕС(?:$|[^A-ZА-Я0-9])/.test(s)) {
-      return '926-КОРТЕС';
-    }
-    if (/(?:^|[^A-ZА-Я0-9])926[\s\-_]*КОР(?:$|[^A-ZА-Я0-9])/.test(s) || /(?:^|[^A-ZА-Я0-9])КОР(?:$|[^A-ZА-Я0-9])/.test(s)) {
-      return '926-КОР';
-    }
+    if (/(?:^|[^A-ZА-Я0-9])926[\s\-_]*КОРТЕС(?:$|[^A-ZА-Я0-9])/.test(s)) return '926-КОРТЕС';
+    if (/(?:^|[^A-ZА-Я0-9])926[\s\-_]*КОР(?:$|[^A-ZА-Я0-9])/.test(s)) return '926-КОР';
     return '';
   }
 
@@ -2350,13 +1381,10 @@
     renderCrossdockTab();
   }
 
-  function setXdockDateOffset(offset) {
-    setXdockDate(toIsoDateOffset(offset));
-  }
+  function setXdockDateOffset(offset) { setXdockDate(toIsoDateOffset(offset)); }
 
   function syncXdockDateFromStep3() {
-    const d3 = document.getElementById('step3XdockDate').value;
-    document.getElementById('wizDate').value = d3;
+    document.getElementById('wizDate').value = document.getElementById('step3XdockDate').value;
     renderStep3CrossdockList();
   }
 
@@ -2364,11 +1392,6 @@
     if (checked) selectedCrossdockKeys.add(key);
     else selectedCrossdockKeys.delete(key);
     updateXdockCounters();
-    const first = getSelectedCrossdockItems()[0];
-    if (first && !document.getElementById('wizNumber').value.trim()) {
-      document.getElementById('wizNumber').value = first.number;
-      document.getElementById('wizType').value = first.number.startsWith('TO') ? 'TO' : 'PO';
-    }
   }
 
   function clearXdockSelection() {
@@ -2379,8 +1402,7 @@
   }
 
   function getSelectedCrossdockItems() {
-    const all = getCrossdockSource();
-    return all.filter(item => selectedCrossdockKeys.has(`${item.date}|${item.number}|${item.kind}`));
+    return getCrossdockSource().filter(item => selectedCrossdockKeys.has(`${item.date}|${item.number}|${item.kind}`));
   }
 
   function updateXdockCounters() {
@@ -2392,18 +1414,16 @@
   }
 
   function renderXdockListInto(container, dateFilter, kindFilter) {
-    if (!container) return;
+    if (!container) return [];
     const items = getCrossdockSource().filter(item => {
       if (dateFilter && item.date !== dateFilter) return false;
       if (kindFilter && kindFilter !== 'ALL' && item.kind !== kindFilter) return false;
       return true;
     });
-
     if (!items.length) {
-      container.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px;">Нет кроссдок-поставок (926-КОР / 926-КОРТЕС) за выбранную дату</div>';
-      return items;
+      container.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px;">Нет кроссдок-поставок за выбранную дату</div>';
+      return [];
     }
-
     container.innerHTML = items.map(item => {
       const key = `${item.date}|${item.number}|${item.kind}`;
       const checked = selectedCrossdockKeys.has(key) ? 'checked' : '';
@@ -2424,53 +1444,20 @@
   function renderCrossdockTab() {
     const dateFilter = document.getElementById('xdockDate')?.value || '';
     const kindFilter = document.getElementById('xdockKind')?.value || 'ALL';
-    const qRaw = (document.getElementById('xdockSearch')?.value || '').trim().toLowerCase();
-    const qCompact = cleanCodeNoSpace(qRaw).toLowerCase();
-    const container = document.getElementById('xdockTabList');
-    let items = [];
-    if (container) {
-      items = getCrossdockSource().filter(item => {
-        if (dateFilter && item.date !== dateFilter) return false;
-        if (kindFilter && kindFilter !== 'ALL' && item.kind !== kindFilter) return false;
-        if (qRaw) {
-          const hay = `${item.number || ''} ${item.kind || ''} ${item.supplier || ''} ${item.date || ''}`.toLowerCase();
-          const hayCompact = hay.replace(/\s+/g, '');
-          if (!hay.includes(qRaw) && !(qCompact && hayCompact.includes(qCompact))) return false;
-        }
-        return true;
-      });
-      if (!items.length) {
-        container.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px;">Нет кроссдок-поставок по заданному фильтру</div>';
-      } else {
-        container.innerHTML = items.map(item => {
-          const key = `${item.date}|${item.number}|${item.kind}`;
-          const checked = selectedCrossdockKeys.has(key) ? 'checked' : '';
-          const tagClass = item.kind === '926-КОРТЕС' ? 'xdock-tag cortes' : 'xdock-tag';
-          return `
-            <label class="xdock-item">
-              <input type="checkbox" ${checked} onchange="toggleCrossdockKey('${escapeHtml(key)}', this.checked)" />
-              <div style="flex:1;min-width:0;">
-                <b>${escapeHtml(item.number)}</b> <span class="${tagClass}">${escapeHtml(item.kind)}</span>
-                <div style="font-size:12px;color:var(--muted);">${escapeHtml(item.date || '—')} • ${escapeHtml(item.supplier || 'GA926')}</div>
-              </div>
-            </label>
-          `;
-        }).join('');
-      }
-    }
+    const items = renderXdockListInto(document.getElementById('xdockTabList'), dateFilter, kindFilter) || [];
     const kor = items.filter(x => x.kind === '926-КОР').length;
     const cortes = items.filter(x => x.kind === '926-КОРТЕС').length;
-    const sumEl = document.getElementById('xdockSummary');
-    if (sumEl) {
-      sumEl.textContent = `Найдено TO: ${items.length} (926-КОР: ${kor}, 926-КОРТЕС: ${cortes}) • Выбрано на паллет: ${selectedCrossdockKeys.size}`;
-    }
+    document.getElementById('xdockSummary').textContent =
+      `Найдено TO: ${items.length} (926-КОР: ${kor}, 926-КОРТЕС: ${cortes}) • Выбрано на паллет: ${selectedCrossdockKeys.size}`;
     updateXdockCounters();
   }
 
   function renderStep3CrossdockList() {
-    const dateFilter = document.getElementById('step3XdockDate')?.value || '';
-    const kindFilter = document.getElementById('step3XdockKind')?.value || 'ALL';
-    renderXdockListInto(document.getElementById('step3XdockList'), dateFilter, kindFilter);
+    renderXdockListInto(
+      document.getElementById('step3XdockList'),
+      document.getElementById('step3XdockDate')?.value || '',
+      document.getElementById('step3XdockKind')?.value || 'ALL'
+    );
     updateXdockCounters();
   }
 
@@ -2483,374 +1470,11 @@
       return showToast('Сначала отсканируйте QR паллета (Шаг 1)');
     }
     document.getElementById('wizNumber').value = sel[0].number;
-    document.getElementById('wizType').value = sel[0].number.startsWith('TO') ? 'TO' : 'PO';
+    autoDetectType();
     if (sel[0].date) document.getElementById('wizDate').value = sel[0].date;
     switchTab('scanView', document.querySelector('#bottomTabs button'));
     goStep3();
     showToast(`Выбрано кроссдок-TO: ${sel.length}`);
-  }
-
-
-  function addPoToList(rawCode) {
-    const clean = cleanCodeNoSpace(rawCode);
-    if (!clean) return;
-    const parts = clean.split(/[,;\s]+/).filter(Boolean);
-    let added = false;
-    parts.forEach(p => {
-      const norm = normalizePoToCode(p) || p;
-      if (!selectedPoList.includes(norm)) {
-        selectedPoList.push(norm);
-        added = true;
-      }
-    });
-    if (added) renderPoChips();
-  }
-
-  function addPoToListFromInput() {
-    const inp = document.getElementById('wizNumber');
-    if (!inp || !inp.value.trim()) return;
-    addPoToList(inp.value);
-    inp.value = '';
-  }
-
-  function removePoFromList(code) {
-    selectedPoList = selectedPoList.filter(x => x !== code);
-    renderPoChips();
-  }
-
-  function renderPoChips() {
-    const box = document.getElementById('selectedPoChips');
-    if (!box) return;
-    if (!selectedPoList.length) {
-      box.innerHTML = '';
-      return;
-    }
-    box.innerHTML = selectedPoList.map((code, idx) => `
-      <span class="po-chip">
-        ${idx === 0 ? '★ ' : ''}${escapeHtml(code)}
-        <button type="button" onclick="removePoFromList('${escapeHtml(code)}')" aria-label="Удалить">×</button>
-      </span>
-    `).join('');
-  }
-
-
-  async function stopScannerInstance(inst) {
-    if (!inst) return;
-    try {
-      if (inst.isScanning) await inst.stop();
-      await inst.clear();
-    } catch (e) {}
-  }
-
-  function clearSelectedPhoto() {
-    photoList = [];
-    currentPhotoBase64 = '';
-    document.getElementById('photoInput').value = '';
-    updatePhotoCounterUI();
-    updateQtySummaryUI();
-  }
-
-  function removePhotoAt(idx) {
-    photoList.splice(idx, 1);
-    currentPhotoBase64 = photoList[0] || '';
-    updatePhotoCounterUI();
-    updateQtySummaryUI();
-    const modal = document.getElementById('photoGateModal');
-    if (modal && !modal.classList.contains('hidden')) updateGateModalStatus();
-  }
-
-  function updatePhotoCounterUI() {
-    const cnt = photoList.length;
-    const need = getExpectedPhotoCount();
-    const el = document.getElementById('photoCounter');
-    const btn = document.getElementById('clearPhotoBtn');
-    const strip = document.getElementById('photoStrip');
-    if (el) {
-      el.textContent = need > 0 ? `Фото: ${cnt} / ${need} шт` : `Фото: ${cnt} шт`;
-      el.style.color = (need > 0 && cnt < need) ? '#fde68a' : '#6ee7b7';
-    }
-    if (btn) btn.classList.toggle('hidden', cnt === 0);
-    if (strip) {
-      strip.innerHTML = photoList.map((srcImg, idx) => `
-        <div class="photo-thumb-wrap">
-          <img src="${srcImg}" alt="Фото ${idx + 1}" />
-          <span class="photo-thumb-idx">#${idx + 1}</span>
-          <button type="button" class="photo-thumb-del" onclick="removePhotoAt(${idx})" aria-label="Удалить фото">×</button>
-        </div>
-      `).join('');
-    }
-  }
-
-  function syncQtyWithUnits(source) {
-    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
-    const pcsEl = document.getElementById('wizQtyPcs');
-    const boxEl = document.getElementById('wizBoxCount');
-    const palEl = document.getElementById('wizPalletCount');
-    if (!pcsEl || !boxEl || !palEl) return;
-
-    if (source === 'pcs') {
-      const val = Math.max(0, Number(pcsEl.value || 0) || 0);
-      if (mode === 'pallets') palEl.value = val ? String(val) : '';
-      else boxEl.value = val ? String(val) : '';
-    } else if (source === 'boxes') {
-      const val = Math.max(0, Number(boxEl.value || 0) || 0);
-      if (mode === 'boxes') pcsEl.value = val ? String(val) : '';
-    } else if (source === 'pallets') {
-      const val = Math.max(0, Number(palEl.value || 0) || 0);
-      if (mode === 'pallets') pcsEl.value = val ? String(val) : '';
-    } else if (source === 'mode') {
-      const current = Number(pcsEl.value || 0) || 0;
-      if (current > 0) {
-        if (mode === 'pallets') palEl.value = String(current);
-        else boxEl.value = String(current);
-      }
-    }
-    updateQtySummaryUI();
-  }
-
-  function applyEqualUnits() {
-    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
-    const pcsEl = document.getElementById('wizQtyPcs');
-    const boxEl = document.getElementById('wizBoxCount');
-    const palEl = document.getElementById('wizPalletCount');
-    const base = Number(pcsEl.value || 0) || Number(boxEl.value || 0) || Number(palEl.value || 0) || 1;
-    pcsEl.value = String(base);
-    if (mode === 'pallets') {
-      palEl.value = String(base);
-      if (!Number(boxEl.value || 0)) boxEl.value = String(base);
-    } else {
-      boxEl.value = String(base);
-      if (!Number(palEl.value || 0)) palEl.value = String(base);
-    }
-    updateQtySummaryUI();
-    showToast(`Установлено: ${base} шт`);
-  }
-
-  function updateQtySummaryUI() {
-    const mode = document.getElementById('wizUnitMode')?.value || 'boxes';
-    const pcs = Number(document.getElementById('wizQtyPcs')?.value || 0) || 0;
-    const boxes = Number(document.getElementById('wizBoxCount')?.value || 0) || 0;
-    const pallets = Number(document.getElementById('wizPalletCount')?.value || 0) || 0;
-    const photos = photoList.length;
-    const unitLabel = mode === 'pallets' ? 'пал.' : 'кор.';
-    const el = document.getElementById('qtySummaryText');
-    if (el) {
-      el.textContent = `Итого: ${pcs} шт (${unitLabel}) • Кор: ${boxes} • Пал: ${pallets} • Фото: ${photos} шт`;
-    }
-  }
-
-
-  let currentLightboxUrls = [];
-  let currentLightboxIdx = 0;
-  let lbScale = 1;
-  let lbPanX = 0;
-  let lbPanY = 0;
-  let lbDragStart = null;
-  let lbPinchDist = null;
-
-  function applyLightboxTransform() {
-    const img = document.getElementById('lightboxImg');
-    const cap = document.getElementById('lightboxCap');
-    if (img) {
-      img.style.transform = `translate(${lbPanX}px, ${lbPanY}px) scale(${lbScale})`;
-    }
-    if (cap && currentLightboxUrls.length) {
-      cap.textContent = `${currentLightboxIdx + 1} / ${currentLightboxUrls.length} • ${Math.round(lbScale * 100)}%`;
-    }
-  }
-
-  function resetLightboxZoom() {
-    lbScale = 1;
-    lbPanX = 0;
-    lbPanY = 0;
-    applyLightboxTransform();
-  }
-
-  function adjustLightboxZoom(delta) {
-    lbScale = Math.max(1, Math.min(4, Number((lbScale + delta).toFixed(2))));
-    if (lbScale === 1) { lbPanX = 0; lbPanY = 0; }
-    applyLightboxTransform();
-  }
-
-  function toggleLightboxZoom() {
-    if (lbScale > 1.05) resetLightboxZoom();
-    else { lbScale = 2.2; applyLightboxTransform(); }
-  }
-
-  function openLightbox(idx) {
-    if (!currentLightboxUrls.length) return;
-    currentLightboxIdx = Math.max(0, Math.min(idx, currentLightboxUrls.length - 1));
-    const modal = document.getElementById('lightboxModal');
-    const img = document.getElementById('lightboxImg');
-    const cands = buildPhotoCandidates(currentLightboxUrls[currentLightboxIdx]);
-    resetLightboxZoom();
-    img.src = cands[0] || currentLightboxUrls[currentLightboxIdx];
-    modal.classList.remove('hidden');
-    applyLightboxTransform();
-  }
-
-  function stepLightbox(delta) {
-    if (!currentLightboxUrls.length) return;
-    const next = (currentLightboxIdx + delta + currentLightboxUrls.length) % currentLightboxUrls.length;
-    openLightbox(next);
-  }
-
-  function closeLightbox() {
-    resetLightboxZoom();
-    document.getElementById('lightboxModal').classList.add('hidden');
-  }
-
-  (function initLightboxGestures() {
-    document.addEventListener('DOMContentLoaded', () => {
-      const stage = document.getElementById('lightboxStage');
-      const img = document.getElementById('lightboxImg');
-      if (!stage || !img) return;
-
-      stage.addEventListener('wheel', e => {
-        if (document.getElementById('lightboxModal').classList.contains('hidden')) return;
-        e.preventDefault();
-        adjustLightboxZoom(e.deltaY < 0 ? 0.35 : -0.35);
-      }, { passive: false });
-
-      img.addEventListener('mousedown', e => {
-        if (lbScale <= 1) return;
-        lbDragStart = { x: e.clientX - lbPanX, y: e.clientY - lbPanY };
-        img.classList.add('dragging');
-      });
-
-      window.addEventListener('mousemove', e => {
-        if (!lbDragStart) return;
-        lbPanX = e.clientX - lbDragStart.x;
-        lbPanY = e.clientY - lbDragStart.y;
-        applyLightboxTransform();
-      });
-
-      window.addEventListener('mouseup', () => {
-        lbDragStart = null;
-        img.classList.remove('dragging');
-      });
-
-      stage.addEventListener('touchstart', e => {
-        if (e.touches.length === 2) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          lbPinchDist = Math.hypot(dx, dy);
-          lbDragStart = null;
-        } else if (e.touches.length === 1 && lbScale > 1) {
-          lbDragStart = { x: e.touches[0].clientX - lbPanX, y: e.touches[0].clientY - lbPanY };
-          img.classList.add('dragging');
-        }
-      }, { passive: false });
-
-      stage.addEventListener('touchmove', e => {
-        if (e.touches.length === 2 && lbPinchDist) {
-          e.preventDefault();
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          const dist = Math.hypot(dx, dy);
-          const ratio = dist / lbPinchDist;
-          lbPinchDist = dist;
-          lbScale = Math.max(1, Math.min(4, Number((lbScale * ratio).toFixed(2))));
-          if (lbScale === 1) { lbPanX = 0; lbPanY = 0; }
-          applyLightboxTransform();
-        } else if (e.touches.length === 1 && lbDragStart) {
-          e.preventDefault();
-          lbPanX = e.touches[0].clientX - lbDragStart.x;
-          lbPanY = e.touches[0].clientY - lbDragStart.y;
-          applyLightboxTransform();
-        }
-      }, { passive: false });
-
-      stage.addEventListener('touchend', () => {
-        lbPinchDist = null;
-        lbDragStart = null;
-        img.classList.remove('dragging');
-      });
-    });
-  })();
-
-  async function copyCurrentLightboxUrl() {
-    const u = currentLightboxUrls[currentLightboxIdx] || '';
-    if (!u) return;
-    try {
-      await navigator.clipboard.writeText(u);
-      showToast('Ссылка скопирована');
-    } catch (e) {
-      showToast(u);
-    }
-  }
-
-  function repeatLastZoneAndGate() {
-    const lastZone = localStorage.getItem('qr_last_zone') || '';
-    const lastGate = localStorage.getItem('qr_last_gate') || '';
-    if (lastZone) {
-      const zEl = document.getElementById('wizZone');
-      if (zEl) zEl.value = lastZone;
-    }
-    if (lastGate) {
-      selectedGate = lastGate;
-      const gSel = document.getElementById('wizGateSelect');
-      if (gSel) gSel.value = lastGate;
-      document.querySelectorAll('#gateButtons .gate-btn').forEach(b => {
-        b.classList.toggle('active', b.textContent.trim() === lastGate);
-      });
-    }
-    onZoneChange();
-    const lastLine = localStorage.getItem('qr_last_zone_c_line') || '';
-    if (/зона\s*c|зона\s*с/i.test(lastZone || '') && lastLine) {
-      selectedZoneCLine = lastLine;
-      document.querySelectorAll('#zoneCLineButtons .gate-btn').forEach(b => {
-        b.classList.toggle('active', b.textContent.trim() === lastLine);
-      });
-    }
-    const parts = [];
-    if (lastZone) parts.push(lastZone);
-    if (selectedZoneCLine) parts.push(selectedZoneCLine);
-    if (lastGate) parts.push('вор. ' + lastGate);
-    showToast(parts.length ? 'Подставлено: ' + parts.join(' • ') : 'Прошлые настройки ещё не сохранялись');
-  }
-
-
-  function onPrintFormatChange() {
-    const fmt = document.getElementById('printFormat')?.value || '58x70';
-    const row = document.getElementById('customSizeRow');
-    if (row) row.classList.toggle('hidden', fmt !== 'custom');
-    applyPrintFormat();
-  }
-
-  function applyPrintFormat() {
-    const fmt = document.getElementById('printFormat')?.value || '58x70';
-    const oldPageStyle = document.getElementById('dynamicPageStyle');
-    if (oldPageStyle) oldPageStyle.remove();
-
-    if (fmt === 'a4') {
-      document.body.classList.remove('print-thermal');
-      return;
-    }
-
-    let w = 58, h = 70;
-    if (fmt === 'custom') {
-      w = Math.max(20, Number(document.getElementById('labelW')?.value || 58));
-      h = Math.max(20, Number(document.getElementById('labelH')?.value || 70));
-    } else {
-      [w, h] = fmt.split('x').map(Number);
-    }
-
-    const qrSizeMm = Math.max(18, Math.min(w - 10, h - 22));
-    const fontPt = w >= 90 ? 18 : (w >= 70 ? 15 : 12);
-    const capPt = w >= 90 ? 11 : (w >= 70 ? 10 : 8.5);
-
-    document.body.classList.add('print-thermal');
-    document.documentElement.style.setProperty('--label-w', w + 'mm');
-    document.documentElement.style.setProperty('--label-h', h + 'mm');
-    document.documentElement.style.setProperty('--label-qr', qrSizeMm + 'mm');
-    document.documentElement.style.setProperty('--label-font', fontPt + 'pt');
-    document.documentElement.style.setProperty('--label-cap-font', capPt + 'pt');
-
-    const style = document.createElement('style');
-    style.id = 'dynamicPageStyle';
-    style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } }`;
-    document.head.appendChild(style);
   }
 
   function addQrTile(area, code, caption) {
@@ -2881,9 +1505,9 @@
     area.innerHTML = '';
     state.zones.forEach((z, idx) => addQrTile(area, 'ZONE-' + (idx + 1), `<b>${escapeHtml(z)}</b>`));
   }
+
   window.addEventListener('online', () => { updateNetworkUI(); syncQueue(); });
   window.addEventListener('offline', updateNetworkUI);
-  applyPrintFormat();
   loadRefs().then(initAppUI);
 </script>
 </body>
