@@ -636,7 +636,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v25</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v26</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -965,6 +965,7 @@
             <button type="button" class="ok" style="max-width:190px;margin:0;padding:8px 10px;font-size:12px;" onclick="startPrinterQrScanner()">📷 Скан QR и печать</button>
           </div>
           <div id="printerQrReader" style="width:100%;border-radius:10px;overflow:hidden;margin-top:8px;"></div>
+          <input id="printerQrFile" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePrinterQrFile(this)" />
           <div class="row" style="margin-top:6px;">
             <div>
               <label>IP принтера</label>
@@ -977,8 +978,9 @@
           </div>
           <div class="hint" id="printerStatusText">Наведите камеру на QR принтера — IP сохранится и сразу отправит текущие QR-этикетки на печать.</div>
           <div class="row" style="margin-top:8px;">
-            <button type="button" class="sec" onclick="testPrintToIp()">⚡ Тест на IP</button>
-            <button type="button" class="sec" onclick="generatePrinterBadgeQr()">QR для этого принтера</button>
+            <button type="button" class="sec" onclick="document.getElementById('printerQrFile').click()">📸 Фото QR принтера</button>
+            <button type="button" class="ok" onclick="printCurrentAreaAfterScan(document.getElementById('printerIp').value.trim()||'10.145.6.244', document.getElementById('printerPort').value.trim()||'9100')">🖨️ Печать на IP</button>
+            <button type="button" class="sec" onclick="generatePrinterBadgeQr()">QR для принтера</button>
           </div>
         </div>
       </div>
@@ -2949,24 +2951,77 @@
     return null;
   }
 
+  async function onPrinterQrDecoded(txt) {
+    const raw = String(txt || '').trim();
+    const parsed = parsePrinterQrText(raw);
+    if (!parsed) {
+      const el = document.getElementById('printerStatusText');
+      if (el) el.textContent = `QR прочитан: "${raw}", но IP принтера не найден. Введите IP вручную.`;
+      showToast('В QR не найден IP принтера');
+      return;
+    }
+    const ipEl = document.getElementById('printerIp');
+    const portEl = document.getElementById('printerPort');
+    if (ipEl) ipEl.value = parsed.ip;
+    if (portEl) portEl.value = parsed.port;
+    savePrinterSettings();
+    showToast(`QR принтера считан (${parsed.ip}:${parsed.port}) — печать...`);
+    await printCurrentAreaAfterScan(parsed.ip, parsed.port);
+  }
+
+  async function handlePrinterQrFile(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    try {
+      await stopScannerInstance(printerQrInst);
+      printerQrInst = new Html5Qrcode('printerQrReader');
+      const txt = await printerQrInst.scanFile(file, true);
+      await stopScannerInstance(printerQrInst);
+      await onPrinterQrDecoded(txt);
+    } catch (e) {
+      showToast('Не удалось распознать QR на фото');
+    } finally {
+      input.value = '';
+    }
+  }
+
   async function startPrinterQrScanner() {
+    const el = document.getElementById('printerStatusText');
+    stopPalletScanner();
+    stopPoScanner();
     await stopScannerInstance(html5Qr);
     await stopScannerInstance(poQr);
     await stopScannerInstance(printerQrInst);
+    await new Promise(r => setTimeout(r, 250));
+
+    const box = document.getElementById('printerQrReader');
+    if (box) box.innerHTML = '';
     printerQrInst = new Html5Qrcode('printerQrReader');
+
+    const onSuccess = txt => {
+      stopScannerInstance(printerQrInst);
+      onPrinterQrDecoded(txt);
+    };
+
     try {
-      await printerQrInst.start({ facingMode: 'environment' }, { fps: 10, qrbox: 200 }, txt => {
-        stopScannerInstance(printerQrInst);
-        const parsed = parsePrinterQrText(txt);
-        if (!parsed) return showToast('В QR не найден IP принтера');
-        document.getElementById('printerIp').value = parsed.ip;
-        document.getElementById('printerPort').value = parsed.port;
-        savePrinterSettings();
-        showToast(`Принтер ${parsed.ip}:${parsed.port} найден — отправляю на печать...`);
-        printCurrentAreaAfterScan(parsed.ip, parsed.port);
-      });
-    } catch (e) {
-      showToast('Нет доступа к камере');
+      await printerQrInst.start(
+        { facingMode: { ideal: 'environment' } },
+        { fps: 12, qrbox: { width: 220, height: 220 } },
+        onSuccess
+      );
+      if (el) el.textContent = 'Камера запущена: наведите на QR принтера...';
+    } catch (e1) {
+      try {
+        const cams = await Html5Qrcode.getCameras();
+        if (cams && cams.length) {
+          const backCam = cams.find(c => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
+          await printerQrInst.start(backCam.id, { fps: 12, qrbox: { width: 220, height: 220 } }, onSuccess);
+          if (el) el.textContent = 'Камера запущена: наведите на QR принтера...';
+          return;
+        }
+      } catch (e2) {}
+      if (el) el.textContent = 'Камера не открылась — нажмите «📸 Фото QR принтера» для съёмки QR.';
+      showToast('Камера недоступна — используйте «Фото QR принтера»');
     }
   }
 
@@ -2986,9 +3041,7 @@
     applyPrintFormat();
 
     if (!area || !area.children.length) {
-      if (el) el.textContent = `Принтер ${ip}:${port} выбран, но QR-этикетки ещё не сгенерированы. Нажмите «Сделать QR паллет» и печатайте.`;
-      showToast('Сначала нажмите «Сделать QR паллет»');
-      return;
+      generatePalletQRs();
     }
 
     const tiles = Array.from(area.querySelectorAll('.qr-tile')).map(t => t.innerText.replace(/\s+/g, ' ').trim());
