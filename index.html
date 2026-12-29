@@ -636,7 +636,7 @@
     <div class="card no-print" style="padding:10px 14px;">
       <div class="row" style="align-items:center;">
         <div>
-          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v23</span>
+          <b id="userLabel">—</b> <span class="badge" style="margin-left:6px;">v24</span>
           <div style="font-size:12px;color:var(--muted);" id="netStatus">Онлайн</div>
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto;">
@@ -958,6 +958,29 @@
           <button class="sec" onclick="generateZoneQRs()">Сделать QR зон</button>
         </div>
         <button class="ok" onclick="applyPrintFormat(); window.print();">🖨️ Печать / Сохранить PDF</button>
+
+        <div style="margin-top:14px;padding:12px;border-radius:12px;background:var(--card-2);border:1px solid var(--border);">
+          <div class="row" style="align-items:center;">
+            <h4 style="margin:0;font-size:14px;">Сетевой принтер (Wi-Fi)</h4>
+            <button type="button" class="sec" style="max-width:160px;margin:0;padding:8px 10px;font-size:12px;" onclick="startPrinterQrScanner()">📷 Скан QR принтера</button>
+          </div>
+          <div id="printerQrReader" style="width:100%;border-radius:10px;overflow:hidden;margin-top:8px;"></div>
+          <div class="row" style="margin-top:6px;">
+            <div>
+              <label>IP принтера</label>
+              <input id="printerIp" value="10.145.6.244" placeholder="10.145.6.244" onchange="savePrinterSettings()" />
+            </div>
+            <div style="flex:0 0 110px;">
+              <label>Порт</label>
+              <input id="printerPort" type="number" value="9100" onchange="savePrinterSettings()" />
+            </div>
+          </div>
+          <div class="hint" id="printerStatusText">По умолчанию вшит HP Jetdirect: 10.145.6.244:9100 (NPI07FBB6)</div>
+          <div class="row" style="margin-top:8px;">
+            <button type="button" class="sec" onclick="testPrintToIp()">⚡ Тест на IP</button>
+            <button type="button" class="sec" onclick="generatePrinterBadgeQr()">QR для этого принтера</button>
+          </div>
+        </div>
       </div>
       <div id="printArea" class="qr-grid"></div>
     </section>
@@ -2882,6 +2905,100 @@
     state.zones.forEach((z, idx) => addQrTile(area, 'ZONE-' + (idx + 1), `<b>${escapeHtml(z)}</b>`));
   }
 
+  let printerQrInst = null;
+
+  function loadPrinterSettings() {
+    try {
+      const ip = localStorage.getItem('qr_printer_ip') || '10.145.6.244';
+      const port = localStorage.getItem('qr_printer_port') || '9100';
+      const ipEl = document.getElementById('printerIp');
+      const portEl = document.getElementById('printerPort');
+      if (ipEl) ipEl.value = ip;
+      if (portEl) portEl.value = port;
+      updatePrinterStatusUI(ip, port);
+    } catch (e) {}
+  }
+
+  function savePrinterSettings() {
+    const ip = (document.getElementById('printerIp')?.value || '10.145.6.244').trim();
+    const port = (document.getElementById('printerPort')?.value || '9100').trim();
+    try {
+      localStorage.setItem('qr_printer_ip', ip);
+      localStorage.setItem('qr_printer_port', port);
+    } catch (e) {}
+    updatePrinterStatusUI(ip, port);
+    showToast(`Принтер сохранён: ${ip}:${port}`);
+  }
+
+  function updatePrinterStatusUI(ip, port) {
+    const el = document.getElementById('printerStatusText');
+    if (el) el.textContent = `Активный принтер: ${ip}:${port}`;
+  }
+
+  function parsePrinterQrText(raw) {
+    const s = String(raw || '').trim();
+    // Поддержка форматов: PRN:10.145.6.244:9100 | http://10.145.6.244:9100 | {"ip":"...","port":9100} | 10.145.6.244
+    try {
+      if (s.startsWith('{')) {
+        const j = JSON.parse(s);
+        if (j.ip) return { ip: String(j.ip).trim(), port: String(j.port || '9100').trim() };
+      }
+    } catch (e) {}
+    const m = s.match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
+    if (m) return { ip: m[1], port: m[2] || '9100' };
+    return null;
+  }
+
+  async function startPrinterQrScanner() {
+    await stopScannerInstance(html5Qr);
+    await stopScannerInstance(poQr);
+    await stopScannerInstance(printerQrInst);
+    printerQrInst = new Html5Qrcode('printerQrReader');
+    try {
+      await printerQrInst.start({ facingMode: 'environment' }, { fps: 10, qrbox: 200 }, txt => {
+        stopScannerInstance(printerQrInst);
+        const parsed = parsePrinterQrText(txt);
+        if (!parsed) return showToast('В QR не найден IP принтера');
+        document.getElementById('printerIp').value = parsed.ip;
+        document.getElementById('printerPort').value = parsed.port;
+        savePrinterSettings();
+      });
+    } catch (e) {
+      showToast('Нет доступа к камере');
+    }
+  }
+
+  function generatePrinterBadgeQr() {
+    const ip = (document.getElementById('printerIp')?.value || '10.145.6.244').trim();
+    const port = (document.getElementById('printerPort')?.value || '9100').trim();
+    const area = document.getElementById('printArea');
+    if (!area) return;
+    area.innerHTML = '';
+    addQrTile(area, `PRN:${ip}:${port}`, `<b>Принтер Wi-Fi</b><br>${escapeHtml(ip)}:${escapeHtml(port)}`);
+    showToast('QR принтера создан — можно распечатать и наклеить на принтер');
+  }
+
+  async function testPrintToIp() {
+    const ip = (document.getElementById('printerIp')?.value || '10.145.6.244').trim();
+    const port = (document.getElementById('printerPort')?.value || '9100').trim();
+    const el = document.getElementById('printerStatusText');
+    if (el) el.textContent = `Пробую отправить на ${ip}:${port}...`;
+    try {
+      const payload = `TEST PRINT FROM QR-TRACKER\nPRINTER: ${ip}:${port}\nTIME: ${new Date().toLocaleString('ru-RU')}\n\f`;
+      await fetch(`http://${ip}:${port}`, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: payload
+      });
+      if (el) el.textContent = `Запрос отправлен на ${ip}:${port} (если не вышло — откройте системную печать)`;
+      showToast(`Отправлено на ${ip}:${port}`);
+    } catch (e) {
+      if (el) el.textContent = `Браузер заблокировал прямой доступ к ${ip}:${port} (HTTPS/CORS). Используйте «Печать / Сохранить PDF».`;
+      showToast('Прямая отправка заблокирована браузером — используйте кнопку Печать');
+    }
+  }
+
+  loadPrinterSettings();
   window.addEventListener('online', () => { updateNetworkUI(); syncQueue(); });
   window.addEventListener('offline', updateNetworkUI);
   applyPrintFormat();
